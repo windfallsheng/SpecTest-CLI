@@ -11,6 +11,7 @@ description: >
   与流水线（spectest run --pipeline）的区别：test-once 由宿主 AI 单会话编排现有命令，
   覆盖「计划 → 用例 → 执行 → 门禁」的快速闭环（不含缺陷回流/归档收尾，那些按需走 bug/archive），
   适合少量功能单元（建议 ≤3 个）的快速推进；大范围多单元请走 spectest run 流水线。
+  链路各节点对应功能 skill：test-plan / test-gen / test-run / test-gate；单步操作直接描述功能即可（由 test-ask 引擎路由）。
 allowed-tools: ["Bash", "Read", "Write", "Edit"]
 disable-model-invocation: false
 ---
@@ -28,7 +29,7 @@ disable-model-invocation: false
 
 **两种入口**：
 1. **已有期次**——项目已 `spectest init`，指定期次名（或探测 .spectest/local/context.json）
-2. **自备规格级文档目录**——老项目/外包验收场景；注意：gen 的 `--spec-dir` 辅路径尚未实装，当前会如实报告缺口并停下，不瞎编用例
+2. **自备规格级文档目录**——老项目/外包验收场景；`spectest gen --spec-dir` 已实装（v0.4.0），目录与 020-specs 同构（`{单元}/{端名}/TEST.md`），AC 缺失/空骨架照旧报缺不脑补
 
 **两种执行模式**：
 - **人机交互（默认）**：每个节点停下等你确认（范围 → 计划 → 用例 → 执行 → 门禁）
