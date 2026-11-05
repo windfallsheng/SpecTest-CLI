@@ -1,5 +1,19 @@
 # 更新日志
 
+## 0.4.1（2026-11-05）
+
+### 修复
+
+- 步骤隔离协议实装：`run` 三层链每层完成输出 `[SPECTEST_STEP_DONE]` + 快照落盘（`.spectest/state/run-state.json`）；单期次 + 非 TTY（宿主 AI 会话）层间暂停输出 `[SPECTEST_NEXT_STEP]`，新增 `--resume` 断点续跑（期次不匹配拒绝续跑、层 3 完成清快照、全量回归批处理不参与暂停）——声明 19 处、实现 0 处的空头支票清零
+- ask 意图库补 3 映射：`config-get`（查看配置）/ `visual-review`（视觉审查，image+question 必填走 NEEDS_INFO 不瞎编）/ `export`（导出用例合集），类型 / 映射 / 标签 / 参数表 / 执行器五面联动
+- 文档诚实化：铁律 5「三态开关 auto/on/off」改为实装的双模式布尔两态；路线图 Step 8 划掉已实装项（--spec-dir / miniapp 模板 / init 环境模板）
+- 删死代码：`recordHistory` + `history` 字段 + `ContextHistoryEntry` 类型（全库零消费）
+- docs 补 `config --init` 参数说明
+
+### 测试
+
+- 意图词典守卫 20→23；spec-reader 外部数据（SpecCore 迭代目录）缺失时条件跳过，不误报失败；全量 175 通过 + 2 条件跳过
+
 ## 0.4.0（2026-10-21）
 
 ### 新功能
