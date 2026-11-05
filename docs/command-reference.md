@@ -253,6 +253,7 @@ spectest bug list [--status open|closed|all]
 ```bash
 spectest config              # 查看 config.yaml 全貌
 spectest config set <key> <value>    # 点路径写入，如 gate.coverageThreshold 85
+spectest config --init       # 生成 config.yaml（含默认键与注释）
 ```
 
 关键配置项：`gate.coverageThreshold`（默认 80）、`gate.passRateThreshold`（默认 90）、`pipeline.interactive`（默认 false）、`pipeline.defaultEnv`（默认 test）。

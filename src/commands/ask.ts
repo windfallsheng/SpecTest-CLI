@@ -51,6 +51,9 @@ const CLI_CMD: Record<string, string> = {
   'bug-close': 'bug close',
   'bug-list': 'bug list',
   'config-set': 'config set',
+  'config-get': 'config',
+  'visual-review': 'visual-review',
+  'export': 'export',
 };
 
 /** 意图 → 必需参数（缺任一则输出 [SPECTEST_NEEDS_INFO]，不执行） */
@@ -58,6 +61,7 @@ const REQUIRED_PARAMS: Record<string, string[]> = {
   'bug': ['caseId', 'title'],
   'bug-close': ['bugId'],
   'config-set': ['key', 'value'],
+  'visual-review': ['image', 'question'],
 };
 
 /** 参数中文名（提示用） */
@@ -67,6 +71,8 @@ const PARAM_LABELS: Record<string, string> = {
   bugId: '缺陷 ID（如 BUG-1720000000000）',
   key: '配置键（如 gate.coverageThreshold）',
   value: '配置值（如 85）',
+  image: '待审图片路径（可多个，逗号分隔；基线/新图/diff 图）',
+  question: '审查问题（如「该截图是否符合 UI_SPEC 的页面描述」）',
 };
 
 async function executeHigh(result: TestIntentResult, input: string): Promise<void> {
@@ -278,6 +284,26 @@ async function executeIntent(id: string, p: Record<string, any>): Promise<void> 
       await configCommand({ key: p.key, value: p.value });
       break;
     }
+    case 'config-get': {
+      const { configCommand } = await import('./config.js');
+      await configCommand({});
+      break;
+    }
+    case 'visual-review': {
+      const { visualReviewCommand } = await import('./visual.js');
+      await visualReviewCommand({
+        iteration: p.iteration,
+        image: Array.isArray(p.image) ? p.image : [p.image],
+        question: p.question,
+        context: p.context,
+      });
+      break;
+    }
+    case 'export': {
+      const { exportCommand } = await import('./export.js');
+      await exportCommand({ iteration: p.iteration, units: p.units });
+      break;
+    }
     default:
       console.log(`⚠️ 「${id}」暂未接入自动执行，请直接用命令：spectest ${id}`);
   }
@@ -310,6 +336,14 @@ function buildCliArgs(id: string, p: Record<string, any>): string {
     case 'trend': break;
     case 'status': flag('-i', p.iteration); break;
     case 'config-set': parts.push(String(p.key), String(p.value)); break; // 'set' 已由 CLI_CMD 提供
+    case 'config-get': break; // 无参数 = 查看全貌
+    case 'visual-review':
+      flag('-i', p.iteration);
+      for (const img of Array.isArray(p.image) ? p.image : [p.image]) flag('--image', img);
+      flag('-q', p.question);
+      flag('-c', p.context);
+      break;
+    case 'export': flag('-i', p.iteration); flag('-u', p.units); break;
   }
   return parts.join(' ');
 }

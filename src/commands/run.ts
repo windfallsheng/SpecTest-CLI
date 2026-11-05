@@ -27,6 +27,8 @@ export interface RunOptions {
   interactive?: boolean;
   /** 附加参数透传宿主框架 */
   extraArgs?: string[];
+  /** 断点续跑（步骤隔离协议）：跳过状态快照中已完成的层 */
+  resume?: boolean;
 }
 
 /**
@@ -50,13 +52,15 @@ export async function runCommand(options: RunOptions): Promise<void> {
       process.exit(1);
     }
     logger.info(`⚙️  全量回归：共 ${iterations.length} 个期次，逐期推进三层链`);
+    clearRunState(projectRoot); // 批处理不参与步骤隔离，清残留快照防误续
     let allOk = true;
     for (const iter of iterations) {
       console.log('');
       logger.info(`── 期次 ${iter} ──`);
-      const ok = await runPipeline(projectRoot, iter, { ...options, interactive: false });
+      const r = await runPipeline(projectRoot, iter, { ...options, resume: false, interactive: false });
       updateContext({ currentIteration: iter, lastAction: `run:${iter}` });
-      if (!ok) allOk = false;
+      if (r !== 'done') allOk = false;
+      else console.log(`[SPECTEST_STEP_DONE: 期次 ${iter} 回归完成]`);
     }
     console.log('');
     if (!allOk) process.exitCode = 1;
@@ -72,15 +76,44 @@ export async function runCommand(options: RunOptions): Promise<void> {
     }
   }
 
-  const ok = await runPipeline(projectRoot, iteration, options);
+  // 单期次：启用步骤隔离（allowPause）；'paused' = 协议暂停（exitCode 0，宿主 AI 见 NEXT_STEP 续跑）
+  const result = await runPipeline(projectRoot, iteration, options, true);
   updateContext({ currentIteration: iteration, lastAction: `run:${iteration}` });
-  if (!ok) process.exitCode = 1;
+  if (result === 'failed') process.exitCode = 1;
 }
 
-/** 三层链：先轻后重，失败即停；双模式（--interactive 或 config.pipeline.interactive） */
-async function runPipeline(projectRoot: string, iteration: string, options: RunOptions): Promise<boolean> {
+/**
+ * 三层链：先轻后重，失败即停；双模式（--interactive 或 config.pipeline.interactive）。
+ *
+ * 步骤隔离协议：每层完成输出 [SPECTEST_STEP_DONE] 并写状态快照
+ * （.spectest/state/run-state.json）；单期次 + 非 TTY + 非交互（宿主 AI 会话）
+ * 时层间暂停（'paused'），输出 [SPECTEST_NEXT_STEP]，
+ * 新会话 spectest run -i <期次> --resume 断点续跑。
+ */
+async function runPipeline(
+  projectRoot: string,
+  iteration: string,
+  options: RunOptions,
+  allowPause = false,
+): Promise<'done' | 'paused' | 'failed'> {
   const config = loadConfig(projectRoot);
   const interactive = options.interactive ?? config.pipeline.interactive;
+
+  // 断点续跑：读取快照跳过已完成层；期次不一致拒绝续跑（防跨期次误接）
+  const doneSteps = new Set<number>();
+  if (options.resume) {
+    const state = loadRunState(projectRoot);
+    if (!state) {
+      logger.error('没有可续跑的状态快照：请先 spectest run -i <期次>（或去掉 --resume）');
+      process.exit(1);
+    }
+    if (state.iteration !== iteration) {
+      logger.error(`快照期次（${state.iteration}）与当前期次（${iteration}）不一致，拒绝续跑。`);
+      process.exit(1);
+    }
+    for (const s of state.completedSteps) doneSteps.add(s);
+    logger.info(`⏯️  断点续跑：已完成 ${[...doneSteps].sort().map((s) => `层 ${s}`).join('、')}，从断点继续`);
+  }
 
   console.log('');
   logger.info(interactive
@@ -88,29 +121,41 @@ async function runPipeline(projectRoot: string, iteration: string, options: RunO
     : '⚙️  流水线三层链（全自动）：静态验证 → 契约执行 → 宿主框架');
   console.log('');
 
+  // 步骤隔离触发：单期次 + 非 TTY + 非交互（宿主 AI 会话），层间暂停交还控制权
+  const pauseAtCheckpoint = (): boolean => allowPause && !interactive && !process.stdin.isTTY;
+
   // 层 1：静态验证（零成本，先拦）
-  if (interactive && !(await askConfirm('执行 层 1/3 静态验证？'))) {
-    logger.warn('用户终止流水线。');
-    return false;
-  }
-  const verify = runStaticVerify(projectRoot, iteration);
-  console.log('┌─ 层 1/3 静态验证 ─────────────────────────┐');
-  console.log(`│  ${verify.passed ? '✅ 通过' : '❌ 未通过'}（${verify.errorCount} error / ${verify.warningCount} warning）`.padEnd(42) + '│');
-  console.log('└───────────────────────────────────────────┘');
-  if (!verify.passed) {
-    if (interactive) {
-      if (!(await askConfirm('静态验证未通过，仍继续 层 2？', false))) {
-        logger.warn('用户终止流水线（静态验证未通过）。');
-        return false;
-      }
-    } else {
-      logger.error('静态验证未通过，流水线终止（先修复 error 再跑）。');
-      return false;
+  if (doneSteps.has(1)) {
+    logger.info('⏭️  层 1/3 静态验证：快照显示已完成，跳过');
+  } else {
+    if (interactive && !(await askConfirm('执行 层 1/3 静态验证？'))) {
+      logger.warn('用户终止流水线。');
+      return 'failed';
     }
+    const verify = runStaticVerify(projectRoot, iteration);
+    console.log('┌─ 层 1/3 静态验证 ─────────────────────────┐');
+    console.log(`│  ${verify.passed ? '✅ 通过' : '❌ 未通过'}（${verify.errorCount} error / ${verify.warningCount} warning）`.padEnd(42) + '│');
+    console.log('└───────────────────────────────────────────┘');
+    if (!verify.passed) {
+      if (interactive) {
+        if (!(await askConfirm('静态验证未通过，仍继续 层 2？', false))) {
+          logger.warn('用户终止流水线（静态验证未通过）。');
+          return 'failed';
+        }
+      } else {
+        logger.error('静态验证未通过，流水线终止（先修复 error 再跑）。');
+        return 'failed';
+      }
+    }
+    emitStepDone(1);
+    saveRunState(projectRoot, iteration, [1]);
+    if (pauseAtCheckpoint()) return pausePipeline(iteration);
   }
 
   // 层 2：契约执行（真 HTTP，有环境配置才跑；逗号分隔 --env = 环境矩阵逐行推进）
-  if (interactive && !(await askConfirm('执行 层 2/3 契约执行？'))) {
+  if (doneSteps.has(2)) {
+    logger.info('⏭️  层 2/3 契约执行：快照显示已完成，跳过');
+  } else if (interactive && !(await askConfirm('执行 层 2/3 契约执行？'))) {
     logger.warn('用户跳过契约层。');
   } else {
     const envs = (options.env || config.pipeline.defaultEnv).split(',').map((e) => e.trim()).filter(Boolean);
@@ -137,11 +182,11 @@ async function runPipeline(projectRoot: string, iteration: string, options: RunO
         if (interactive) {
           if (!(await askConfirm('契约执行失败，仍继续 层 3？', false))) {
             logger.warn('用户终止流水线（契约执行失败）。');
-            return false;
+            return 'failed';
           }
         } else {
           logger.error('契约执行失败，流水线终止。');
-          return false;
+          return 'failed';
         }
       }
     } else {
@@ -151,13 +196,18 @@ async function runPipeline(projectRoot: string, iteration: string, options: RunO
         }
       }
     }
+    emitStepDone(2);
+    saveRunState(projectRoot, iteration, [1, 2]);
+    if (pauseAtCheckpoint()) return pausePipeline(iteration);
   }
 
   // 层 3：宿主框架
   if (interactive && !(await askConfirm('执行 层 3/3 宿主框架测试？'))) {
     logger.warn('用户跳过宿主框架层。');
     console.log('');
-    return true;
+    clearRunState(projectRoot);
+    emitStepDone(3);
+    return 'done';
   }
   const framework = await runFrameworkTests({
     projectRoot,
@@ -167,9 +217,61 @@ async function runPipeline(projectRoot: string, iteration: string, options: RunO
   });
   displayFrameworkResult(framework);
   saveRunRecord(projectRoot, iteration, framework);
+  clearRunState(projectRoot);
+  emitStepDone(3);
 
   // 未接入宿主框架不算绿（防假绿：三层链只跑了前两层时如实报非零）
-  return framework.framework !== null && framework.failed === 0;
+  return framework.framework !== null && framework.failed === 0 ? 'done' : 'failed';
+}
+
+// ── 步骤隔离协议支撑：状态快照 + 标记输出 ──
+
+/** run 状态快照（断点续跑的唯一事实源） */
+interface RunStateSnapshot {
+  iteration: string;
+  completedSteps: number[];
+  createdAt: string;
+}
+
+function getRunStatePath(projectRoot: string): string {
+  return path.join(projectRoot, '.spectest', 'state', 'run-state.json');
+}
+
+function loadRunState(projectRoot: string): RunStateSnapshot | null {
+  const p = getRunStatePath(projectRoot);
+  if (!fs.existsSync(p)) return null;
+  try {
+    const raw = fs.readJsonSync(p);
+    if (raw && raw.iteration && Array.isArray(raw.completedSteps)) return raw;
+  } catch {
+    // 损坏快照按无快照处理（如实提示重新跑）
+  }
+  return null;
+}
+
+function saveRunState(projectRoot: string, iteration: string, completedSteps: number[]): void {
+  const p = getRunStatePath(projectRoot);
+  fs.ensureDirSync(path.dirname(p));
+  fs.writeJsonSync(p, { iteration, completedSteps, createdAt: new Date().toISOString() }, { spaces: 2 });
+}
+
+function clearRunState(projectRoot: string): void {
+  const p = getRunStatePath(projectRoot);
+  if (fs.existsSync(p)) fs.removeSync(p);
+}
+
+/** 步骤完成标记（宿主 AI 观察点） */
+function emitStepDone(step: number): void {
+  console.log(`[SPECTEST_STEP_DONE: 层 ${step}/3 完成]`);
+}
+
+/** 步骤隔离暂停：快照已落盘，输出续跑指令并交还控制权（exitCode 0） */
+function pausePipeline(iteration: string): 'paused' {
+  console.log('');
+  console.log('⏸️  步骤隔离暂停：本层已完成并落盘快照，宿主 AI 可在此断开上下文');
+  console.log(`[SPECTEST_NEXT_STEP: spectest run -i ${iteration} --resume]`);
+  console.log('');
+  return 'paused';
 }
 
 /** 交互模式询问：y 执行 / n 跳过（回车取默认） */

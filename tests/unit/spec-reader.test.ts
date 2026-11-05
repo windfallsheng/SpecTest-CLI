@@ -1,4 +1,6 @@
 import { describe, it, expect } from 'vitest';
+import fs from 'fs-extra';
+import path from 'path';
 import {
   extractAC, normalizeACId, buildSuiteId, buildCaseId, slugify,
   findIterationDir, scanSpecIndex, scanExternalSpecDir,
@@ -54,14 +56,21 @@ describe('幂等 ID', () => {
 
 describe('scanSpecIndex 真实坐标（SpecCore 迭代项目）', () => {
   const root = '/Users/luzhaosheng/SmartDeveloper/DevWorkspace/AI/SpecCore-CLI/SpecCore';
+  // 外部测试数据依赖：SpecCore 项目的 Iteration-002 存在才验证，缺失时跳过（不误报失败）
+  const hasExternalData = fs.existsSync(path.join(root, 'Iteration-002-test-feature-module', '020-specs'));
+  if (!hasExternalData) {
+    // eslint-disable-next-line no-console
+    console.warn('[skip] SpecCore 迭代目录缺失，跳过外部数据验证（scanSpecIndex 真实坐标）');
+  }
+  const itIfData = hasExternalData ? it : it.skip;
 
-  it('简称也能定位迭代目录', () => {
+  itIfData('简称也能定位迭代目录', () => {
     const dir = findIterationDir(root, '002');
     expect(dir).toBeTruthy();
     expect(dir!.endsWith('Iteration-002-test-feature-module')).toBe(true);
   });
 
-  it('扫描"功能单元 × 端"且全部识别为骨架缺口', () => {
+  itIfData('扫描"功能单元 × 端"且全部识别为骨架缺口', () => {
     const idx = scanSpecIndex(root, '002');
     expect(idx.entries.length).toBeGreaterThan(0);
     // Iteration-002 的 TEST.md 均为 SPEC-SKELETON 残留，应全部标记缺口

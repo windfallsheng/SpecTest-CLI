@@ -24,14 +24,6 @@ export interface TestContext {
   passRate: number;
   /** 覆盖缺口数 */
   gapCount: number;
-  /** 操作历史 */
-  history: ContextHistoryEntry[];
-}
-
-export interface ContextHistoryEntry {
-  action: string;
-  timestamp: string;
-  details: string;
 }
 
 /**
@@ -47,7 +39,6 @@ const DEFAULT_CONTEXT: TestContext = {
   totalCases: 0,
   passRate: 0,
   gapCount: 0,
-  history: [],
 };
 
 /**
@@ -130,25 +121,6 @@ export function updateContext(updates: Partial<TestContext>): TestContext {
   const updated = { ...context, ...updates };
   saveContext(updated);
   return updated;
-}
-
-/**
- * 记录操作历史（最多保留 100 条）
- */
-export function recordHistory(context: TestContext, action: string, details: string): void {
-  context.history.push({
-    action,
-    timestamp: new Date().toISOString(),
-    details,
-  });
-
-  // 限制历史记录数量
-  if (context.history.length > 100) {
-    context.history = context.history.slice(-100);
-  }
-
-  context.lastAction = action;
-  saveContext(context);
 }
 
 /**

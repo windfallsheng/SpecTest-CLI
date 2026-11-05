@@ -139,6 +139,7 @@ program
   .option('--priority <level>', '优先级过滤：high/medium/low（high=P0，只作用于契约层）')
   .option('--case <ids>', '用例级过滤：幂等 caseId 逗号分隔（只作用于契约层）')
   .option('--retry <n>', '契约层失败重试次数（默认 0）')
+  .option('--resume', '断点续跑：跳过状态快照中已完成的层（步骤隔离协议）')
   .option('--args <extra...>', '附加参数透传宿主框架')
   .action(runCommand);
 

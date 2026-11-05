@@ -35,7 +35,10 @@ export type TestIntent =
   | 'trend'           // 趋势分析
   | 'archive'         // 测试归档
   | 'status'          // 测试状态
-  | 'config_set';     // 配置设置
+  | 'config_set'      // 配置设置
+  | 'config_get'      // 查看配置
+  | 'visual_review'   // 视觉模型审查
+  | 'export';         // 导出用例合集
 
 /** 意图匹配结果 */
 export interface TestIntentResult {
@@ -235,6 +238,33 @@ const TEST_COMMAND_MAPPINGS: TestCommandMapping[] = [
     example: 'spectest config set gate.coverageThreshold 85',
   },
   {
+    id: 'config-get',
+    intent: 'config_get',
+    priority: 62,
+    triggers: ['查看配置', '看配置', '当前配置', '配置是什么', '配置怎么样'],
+    patterns: ['(查看|看).*配置', '配置.*(是什么|怎么样)'],
+    description: '查看配置 — 输出 config.yaml 全貌（无参数 = 查看）',
+    example: 'spectest config',
+  },
+  {
+    id: 'visual-review',
+    intent: 'visual_review',
+    priority: 66,
+    triggers: ['视觉审查', '视觉模型审查', '看图审查', '截图审查', '视觉验证', '视觉检查'],
+    patterns: ['(视觉|截图|看图).*(审查|验证|检查)'],
+    description: '视觉模型审查 — 基线确认 / diff 分析 / 语义断言（未配置模型如实报缺）',
+    example: 'spectest visual-review -i Q1 --image baseline.png --question \"该截图是否符合 UI_SPEC\"',
+  },
+  {
+    id: 'export',
+    intent: 'export',
+    priority: 63,
+    triggers: ['导出用例', '导出测试', '导出用例合集', '导出合集'],
+    patterns: ['导出.*(用例|测试|合集)'],
+    description: '导出用例合集 — 按期次/功能单元/负责人聚合，md/yaml/json 三格式',
+    example: 'spectest export -i Q1',
+  },
+  {
     id: 'init',
     intent: 'init',
     priority: 62,
@@ -378,6 +408,9 @@ export function getIntentLabel(intent: TestIntent): string {
     archive: '📦 测试归档',
     status: '🖥️ 查看测试状态',
     config_set: '🔧 配置设置',
+    config_get: '⚙️ 查看配置',
+    visual_review: '👁️ 视觉模型审查',
+    export: '📦 导出用例合集',
   };
   return labels[intent];
 }

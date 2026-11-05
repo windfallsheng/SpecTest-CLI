@@ -113,7 +113,7 @@ spectest run
 
 - **全自动模式**：层间不停；未接入宿主框架不算绿（防假绿，三层链只跑两层时如实报非零）。
 - **人机交互模式**（`--interactive` 或 `config.pipeline.interactive`）：每层确认后推进。
-- **机制**：状态快照 `[SPECTEST_STEP_DONE]` + `--resume` 断点续跑 + `[SPECTEST_EXEC]` 接力标记 + 单会话步骤隔离。
+- **步骤隔离机制**（v0.4.1 实装）：每层完成输出 `[SPECTEST_STEP_DONE]` + 快照落盘（`.spectest/state/run-state.json`）；单期次 + 非 TTY（宿主 AI 会话）时层间暂停输出 `[SPECTEST_NEXT_STEP]`，新会话 `spectest run -i <期次> --resume` 断点续跑；全量回归为批处理不参与暂停。
 
 > ⚠️ 预设流水线（test-dev/test-sit/test-uat/test-release）与三态开关（auto/on/off）**设计待实装**，见 §11 路线图 Step 8。
 
@@ -131,7 +131,7 @@ spectest run
 2. AI 接力协议（exitCode 10 + prompt 标记 + apply 回写）。
 3. 多消费点共享谓词（同一判定多处消费必须同一函数）。
 4. 幂等写入 + 因果链落点（报告依赖 AI 产物，落点必须在接力回写之后）。
-5. 三态开关（auto/on/off）。
+5. 流水线双模式开关（`--interactive` / `config.pipeline.interactive`，布尔两态；三态 auto/on/off 属 Step 8 设计项未实装）。
 6. 意图识别真相：词典匹配为主，LLM 兜底为占位符（第二阶段引入，移植 SpecProt 词典引擎）。
 
 **骨架完成度门卫**：summary/report 出报告前检查骨架无空洞，有空洞拒绝出报告。
@@ -152,9 +152,9 @@ Step 7  度量反馈  report/summary/trend/archive（骨架门卫）+ bug 双类
 **现有代码三分类**：保留（context 数据层、zod schemas、api-test-generator 契约解析、logger、i18n）；重构（spec-reader 坐标、gen 纯确定性生成、时间戳 ID）；新增（trace-matrix、predicates、skeleton-builder、contract-runner、pipeline）。渐进替换，不搞大爆炸。
 
 ```
-Step 8  补缺     --spec-dir 独立输入通道（gen 自备规格目录）
-                 miniapp 端专属 prompt 模板
-                 init 自动生成环境模板（environments/{env}.yaml）
+Step 8  补缺     ✅ --spec-dir 独立输入通道（v0.4.0 已实装）
+                 ✅ miniapp 端专属 prompt 模板（v0.4.0 已实装）
+                 ✅ init 自动生成环境模板 environments/{env}.yaml（v0.4.0 已实装）
                  动态 token 链（登录→提取→注入后续请求）
                  预设流水线 test-dev/sit/uat/release + 三态开关 auto/on/off
                  UAT 验收剧本 + 签字 sign-off（闸 3 扩展）
