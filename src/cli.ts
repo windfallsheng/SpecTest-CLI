@@ -83,6 +83,8 @@ program
   .description('初始化测试项目（在 SpecCore 项目中创建 .spectest 目录）')
   .option('-f, --force', '强制重新初始化')
   .option('-i, --iteration <name>', '指定期次名称')
+  .option('--tools <tools>', '指定工具（逗号分隔，默认全部）: cursor | trae | trae-cn | windsurf | claude | codebuddy | qoder')
+  .option('--update', '增量升级项目 Skill/命令文件（不重置配置，不重建目录）')
   .action(initCommand);
 
 // 3. 测试计划

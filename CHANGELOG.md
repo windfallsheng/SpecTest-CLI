@@ -8,14 +8,16 @@
 - `--handoff` 门卫（报缺不脑补铁律实装）：清单 pending_fixes 非空、声明规格无 TEST.md、交接目录缺规格——三类缺口一律拒绝生成（exit 1）并给出 SpecCore 侧修复指引，禁止拿空规格编用例
 - `init` 升级检测：npm 上有新版本时提示 `npm update -g spectest-cli`（24h 缓存 `.spectest/local/version-check.json`，网络失败静默跳过）——对齐 speccore init 的升级提示机制
 - ask 编排意图 `full-run`：「生成用例并跑完门禁」一句话跑完全程——路由 gen（含 --handoff 透传），接力 prompt「完成后回写与执行」补 `run --pipeline` / `gate` 全链指引，宿主 AI 接棒写用例后默认跑到底；无人值守形态：首次生成 AI 编排，用例复用后纯 CLI 全自动
+- `init` 新增 Skill/命令文件部署（对齐 SpecCore 技术路线）：17 个 `test-*` Skill 部署到 `.agents/skills/`（通用目录，Qoder 等 IDE 自动读取）+ 5 个 `/test-*` 命令部署到各工具 commands 目录（qoder 特例：走 `.agents/skills` + `.qoder/rules/spectest.md`，不写 `.qoder/commands`）；新增 `--tools <逗号分隔>` 指定工具（默认全部 7 个）与 `--update` 增量刷新（不重置配置）；build 打包 `.agents/skills` + `templates/slash-commands` 进 dist
 
 ### 文档
 
 - README 快速开始补「# 0. 升级」步骤 + FAQ「如何升级 SpecTest」；docs/quick-start.md 安装节补升级提示——补上此前缺失的升级命令说明（对齐 speccore）
+- README FAQ「需要指定 AI 工具吗」重写（Skill/命令部署 + `--tools`/`--update` 机制）；README 快速开始与 docs/quick-start.md 补 `--tools` 指定工具说明
 
 ### 测试
 
-- 新增 handoff-reader 解析测试 5 例（五节解析/copy 模式/missingSpecs 报缺/空 pending/门卫抛错）+ init 升级检测 semver 比较测试 7 例（同版不提示/patch/minor/major/v 前缀/缺位补零/本地更高不误报），全量 190 通过 + 2 条件跳过
+- 新增 handoff-reader 解析测试 5 例（五节解析/copy 模式/missingSpecs 报缺/空 pending/门卫抛错）+ init 升级检测 semver 比较测试 7 例（同版不提示/patch/minor/major/v 前缀/缺位补零/本地更高不误报）+ Skill/命令部署测试 5 例（默认全量/逗号过滤含 trae-cn/qoder 特例/幂等/未知工具不误伤），全量 195 通过 + 2 条件跳过
 
 ### 修复
 

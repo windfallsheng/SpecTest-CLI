@@ -8,7 +8,7 @@
     "spectest": "./bin/spectest"
   },
   "scripts": {
-    "build": "tsc && cp -r src/locales dist/ && cp -r src/templates dist/",
+    "build": "tsc && cp -r src/locales dist/ && cp -r src/templates dist/ && mkdir -p dist/.agents && cp -r .agents/skills dist/.agents/ && mkdir -p dist/templates/slash-commands && cp -r templates/slash-commands/. dist/templates/slash-commands/",
     "watch": "tsc --watch",
     "dev": "ts-node src/cli.ts",
     "test": "vitest run",

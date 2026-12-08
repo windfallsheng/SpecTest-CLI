@@ -39,6 +39,8 @@ npm install -g spectest-cli   # 命令名仍是 spectest
 # 2. 进入 SpecCore 项目，初始化测试底座
 cd 你的项目
 spectest init --iteration Q1
+spectest init --iteration Q1 --tools cursor,trae   # 只生成指定工具的命令/Skill（逗号分隔，默认全部）
+# 可选工具: cursor | trae | trae-cn | windsurf | claude | codebuddy | qoder
 
 # 3. 从规格生成测试用例（CLI 预建骨架，AI 接力填充）
 spectest gen --iteration Q1
@@ -167,7 +169,7 @@ SpecProt（产品底座）        SpecCore（开发底座）        SpecTest（�
 执行 `npm update -g spectest-cli` 升级到最新版，`spectest --version` 确认。`init` 时 CLI 会自动检测 npm 上的新版本并提示升级命令（24h 缓存，网络失败静默跳过）。
 
 **Q：需要指定 AI 工具吗？**
-不需要。SpecTest 不生成工具命令文件——AI 接力（`[SPECTEST_PROMPT]`）由你现有的宿主 AI 工具（Qoder / Cursor / Claude Code 等）执行 `spectest` 命令即可。各工具的 `/spec-*` 命令文件由 SpecCore 侧管理：`speccore init --tools cursor,trae,claude,...`（逗号分隔，默认全部）。
+可选。`spectest init` 默认部署 17 个 `test-*` Skill 到 `.agents/skills/`（Qoder 等 IDE 自动读取）+ 5 个 `/test-*` 命令到全部工具目录。只想装部分工具：`spectest init --tools cursor,trae,qoder`（逗号分隔，默认全部：cursor | trae | trae-cn | windsurf | claude | codebuddy | qoder）。已初始化项目增量刷新：`spectest init --update --tools <工具>`（不重置配置）。
 
 **Q：我不会写代码，能用吗？**
 能。安装后一条 `spectest ask` 说人话即可；用例由 AI 生成，你负责审和跑。

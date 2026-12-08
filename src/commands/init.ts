@@ -19,6 +19,10 @@ const CURRENT_VERSION: string = (() => {
 export interface InitOptions {
   force?: boolean;
   iteration?: string;
+  /** 指定 AI 工具（逗号分隔，默认全部）: cursor | trae | trae-cn | windsurf | claude | codebuddy | qoder */
+  tools?: string;
+  /** 增量升级项目 Skill/命令文件（不重置配置，不重建目录） */
+  update?: boolean;
 }
 
 /**
@@ -28,6 +32,19 @@ export interface InitOptions {
 export async function initCommand(options: InitOptions): Promise<void> {
   const projectRoot = findProjectRoot() || process.cwd();
   const spectestDir = path.join(projectRoot, '.spectest');
+
+  // --update：增量升级 Skill/命令文件（不重置配置，不重建目录）
+  if (options.update) {
+    if (!fs.existsSync(spectestDir)) {
+      logger.warn('测试项目尚未初始化。请先运行: spectest init');
+      return;
+    }
+    const result = createToolIntegrations(projectRoot, options.tools);
+    logger.info(`🎯 目标工具: ${result.tools.join(', ') || '无'}`);
+    logger.info(`🤖 已部署 ${result.skills} 个 Skill（.agents/skills/）+ 命令文件（${result.tools.join(' / ')}）`);
+    await checkCliUpdate(projectRoot);
+    return;
+  }
 
   // 检查是否已初始化
   if (fs.existsSync(spectestDir) && !options.force) {
@@ -71,6 +88,10 @@ export async function initCommand(options: InitOptions): Promise<void> {
 
     // 生成环境模板（契约执行上手零门槛，baseUrl 留待用户填写）
     createEnvironmentTemplate(spectestDir);
+
+    // 部署 Skill/命令文件（对齐 SpecCore：.agents/skills 通用 + 各工具 commands + qoder rules）
+    const integrations = createToolIntegrations(projectRoot, options.tools);
+    logger.info(`🤖 已部署 ${integrations.skills} 个 Skill（.agents/skills/）+ 命令文件（${integrations.tools.join(' / ')}）`);
 
     spinner.stop(`✅ ${i18n.t('cmd.init.success')}`);
     await checkCliUpdate(projectRoot);
@@ -248,4 +269,80 @@ ${'─'.repeat(50)}
 
 ${'─'.repeat(50)}
 `);
+}
+
+
+// ============================================================
+// Skill/命令文件部署（对齐 SpecCore createToolIntegrations）
+// ============================================================
+
+/** 工具目录映射（qoder 除外：走 .agents/skills 通用目录 + .qoder/rules） */
+const TOOL_DIRS: Record<string, string> = {
+  claude: '.claude',
+  codebuddy: '.codebuddy',
+  cursor: '.cursor',
+  trae: '.trae',
+  'trae-cn': '.trae-cn',
+  windsurf: '.windsurf',
+};
+
+/** 部署结果：skills = .agents/skills 下 Skill 数量；tools = 实际适配的工具清单 */
+export interface ToolIntegrationResult {
+  skills: number;
+  tools: string[];
+}
+
+/**
+ * 部署 Skill 与命令文件到项目（幂等，重跑覆盖）：
+ * 1. .agents/skills/test-* → 项目 .agents/skills/（通用目录，Qoder 等 IDE 自动读取，无条件部署）
+ * 2. templates/slash-commands/test-*.md → 各指定工具的 commands/ 目录
+ * 3. qoder 特例：不写 .qoder/commands（Qoder 原生支持 .agents/skills 标准目录），写 .qoder/rules/spectest.md
+ */
+export function createToolIntegrations(projectRoot: string, toolFilter?: string): ToolIntegrationResult {
+  const filter = toolFilter ? toolFilter.split(',').map(t => t.trim()) : null;
+
+  // 1. 部署 .agents/skills/（通用目录，无条件）
+  const srcSkills = path.join(__dirname, '..', '..', '.agents', 'skills');
+  const destSkills = path.join(projectRoot, '.agents', 'skills');
+  let skills = 0;
+  if (fs.existsSync(srcSkills)) {
+    fs.copySync(srcSkills, destSkills, { overwrite: true });
+    skills = fs.readdirSync(srcSkills).filter(d => {
+      try { return fs.statSync(path.join(srcSkills, d)).isDirectory(); } catch { return false; }
+    }).length;
+  }
+
+  // 2. slash 命令部署到指定工具（qoder 除外）
+  // 过滤语义对齐 SpecCore：指定 trae 时同时匹配 trae-cn
+  const tools = Object.keys(TOOL_DIRS).filter(t =>
+    !filter || filter.includes(t) || filter.includes(t.replace('-cn', ''))
+  );
+  const srcCmds = path.join(__dirname, '..', '..', 'templates', 'slash-commands');
+  if (fs.existsSync(srcCmds)) {
+    const cmdFiles = fs.readdirSync(srcCmds).filter(f => f.endsWith('.md'));
+    for (const tool of tools) {
+      const cmdDir = path.join(projectRoot, TOOL_DIRS[tool], 'commands');
+      fs.ensureDirSync(cmdDir);
+      for (const f of cmdFiles) {
+        fs.copySync(path.join(srcCmds, f), path.join(cmdDir, f), { overwrite: true });
+      }
+    }
+  }
+
+  // 3. qoder 特例：rules 文件（Qoder 自动读取 .qoder/rules/）
+  const hasQoder = !filter || filter.includes('qoder') || filter.includes('qcoder');
+  if (hasQoder) {
+    const rulesDir = path.join(projectRoot, '.qoder', 'rules');
+    fs.ensureDirSync(rulesDir);
+    fs.writeFileSync(
+      path.join(rulesDir, 'spectest.md'),
+      `# SpecTest 规则
+- 测试意图统一交给 spectest ask 引擎识别与编排
+- 完整协议见 .agents/skills/test-*/SKILL.md
+`,
+      'utf-8'
+    );
+  }
+
+  return { skills, tools: [...tools, ...(hasQoder ? ['qoder'] : [])] };
 }

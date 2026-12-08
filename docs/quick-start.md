@@ -19,7 +19,7 @@ spectest --version   # 看到版本号即成功
 npm update -g spectest-cli
 ```
 
-> **AI 工具**：SpecTest 不生成工具命令文件，无需指定工具参数——各 AI IDE 的 `/spec-*` 命令文件由 SpecCore 侧统一管理（`speccore init --tools cursor,trae,...`，逗号分隔，默认全部）。
+> **AI 工具（可选指定）**：`spectest init` 默认部署 17 个 `test-*` Skill 到 `.agents/skills/`（Qoder 等 IDE 自动读取）+ 5 个 `/test-*` 命令到全部工具目录。只想装部分工具：`spectest init --tools cursor,trae,qoder`（逗号分隔，默认全部：cursor | trae | trae-cn | windsurf | claude | codebuddy | qoder）；已初始化项目增量刷新：`spectest init --update --tools <工具>`（不重置配置）。
 
 ## 第 1 步：初始化
 
