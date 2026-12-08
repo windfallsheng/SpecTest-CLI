@@ -2,7 +2,11 @@
 
 > 让需求自己长出测试：AI 从规格自动生成用例，流水线替你执行，门禁替你守关。
 
+> English: A spec-driven test CLI for AI coding agents — specs grow their own tests, the pipeline runs them, the gate guards the release.
+
 SpecTest 是 Spec\* 生态的**测试底座**。它以 SpecCore 产出的一份份测试规格（`020-specs/` 的 TEST.md、验收标准 AC）为唯一依据，自动生成专业测试用例、自动执行、自动把关——测试人员不再从几百页 PRD 里"人肉提炼"用例，回归测试也不再依赖"我记得这里要测"。
+
+**Spec\* 生态三件套**：[SpecProt](https://github.com/windfallsheng/SpecProt-CLI)（需求定稿）→ [SpecCore](https://github.com/windfallsheng/SpecCore)（规格开发）→ [SpecTest](https://github.com/windfallsheng/SpecTest-CLI)（测试验证）。
 
 **一句话**：把"要测什么"交给规格，把"怎么测"交给 AI，把"测得怎么样"交给机器。
 
@@ -25,6 +29,10 @@ SpecTest 是 Spec\* 生态的**测试底座**。它以 SpecCore 产出的一份�
 ## 快速开始（5 分钟上手）
 
 ```bash
+# 0. 升级（已有旧版本时）
+npm update -g spectest-cli   # 升级到最新版
+spectest --version           # 确认版本；CLI 检测到新版会在 init 时提示
+
 # 1. 安装（全局）
 npm install -g spectest-cli   # 命令名仍是 spectest
 
@@ -37,6 +45,9 @@ spectest gen --iteration Q1
 #    → 输出 [SPECTEST_PROMPT]，宿主 AI 按提示写用例文件
 spectest gen --iteration Q1 --apply   # 校验回写，登记追溯矩阵
 
+# 3.5 SpecCore 交接线（SpecCore done 收尾生成 TEST_HANDOFF.md 后接棒）
+spectest gen --handoff ./Iteration-Q1/TEST_HANDOFF.md   # 消费交接清单：期次/范围/specDir 以清单为准
+
 # 4. 执行测试流水线
 spectest run                # 无参 = 全量回归，跨期次逐期推进
 spectest run -i Q1          # 或只跑某一期次
@@ -47,7 +58,7 @@ spectest run -i Q1 --env sit,uat               # 环境矩阵：SIT/UAT 对比�
 spectest gate --iteration Q1
 ```
 
-> 💡 **不会写代码也能用**：所有命令都支持说人话——`spectest ask "跑一下测试"`、`spectest ask "质量门禁能不能放行"`，系统自动识别意图并执行。
+> 💡 **不会写代码也能用**：所有命令都支持说人话——`spectest ask "跑一下测试"`、`spectest ask "质量门禁能不能放行"`、`spectest ask "生成用例并跑完门禁"`（一句话跑完全程），系统自动识别意图并执行。
 
 ---
 
@@ -89,7 +100,7 @@ SpecTest 的分工纪律：**确定性的事 CLI 做，创造性的事 AI 做**�
 | `ask` | 说人话智能入口 | `spectest ask "跑一下测试"` |
 | `init` | 初始化测试项目 | `spectest init --iteration Q1` |
 | `plan` | 生成测试计划 | `spectest plan -i Q1 --goal "订单导出"` |
-| `gen` | 从 AC 生成用例 | `spectest gen -i Q1 --type unit` |
+| `gen` | 从 AC 生成用例 | `spectest gen -i Q1 --type unit`（交接线：`gen --handoff TEST_HANDOFF.md`） |
 | `api` | 从 API 契约生成接口测试 | `spectest api -i Q1` |
 | `gap` | 检测覆盖缺口 | `spectest gap -i Q1` |
 | `run` | 执行测试流水线 | `spectest run`（无参 = 全量回归） |
@@ -138,12 +149,25 @@ SpecProt（产品底座）        SpecCore（开发底座）        SpecTest（�
         闸 1 freeze → unitize        闸 2 TEST.md → init       闸 3 gate → execute 门禁
 ```
 
+| 项目 | 角色 | 获取 |
+|:---|:---|:---|
+| SpecCore | 开发底座：需求→规格→任务→代码 | [GitHub](https://github.com/windfallsheng/SpecCore-ts) · [npm](https://www.npmjs.com/package/speccore) |
+| SpecTest | 测试底座：规格→用例→执行→门禁 | [GitHub](https://github.com/windfallsheng/SpecTest-CLI) · [npm](https://www.npmjs.com/package/spectest-cli) |
+| SpecProt | 产品底座：模糊意图→可验收规格 | [GitHub](https://github.com/windfallsheng/SpecProt-CLI) |
+
 - **数据边界**：读 `020-specs/`（只读全量），写 `.spectest/`（独立领地），不碰需求与代码。
 - **报缺不脑补**：规格缺口、契约缺口、元素标识缺口——一律报缺退回，禁止 AI 凭空补。
+- **交接线（v0.5.0+）**：SpecCore `done` 收尾（`settings.tests.handoff` 开启）生成 TEST_HANDOFF.md 并输出 `[SPECCORE_HANDOFF]` 标记；宿主 AI 按标记执行 `spectest gen --handoff <清单路径>` 接棒——需求切片/用例规格/执行状态均为 SpecCore 已处理产物，不再重切重析。
 
 ---
 
 ## 常见问题（FAQ）
+
+**Q：如何升级 SpecTest？**
+执行 `npm update -g spectest-cli` 升级到最新版，`spectest --version` 确认。`init` 时 CLI 会自动检测 npm 上的新版本并提示升级命令（24h 缓存，网络失败静默跳过）。
+
+**Q：需要指定 AI 工具吗？**
+不需要。SpecTest 不生成工具命令文件——AI 接力（`[SPECTEST_PROMPT]`）由你现有的宿主 AI 工具（Qoder / Cursor / Claude Code 等）执行 `spectest` 命令即可。各工具的 `/spec-*` 命令文件由 SpecCore 侧管理：`speccore init --tools cursor,trae,claude,...`（逗号分隔，默认全部）。
 
 **Q：我不会写代码，能用吗？**
 能。安装后一条 `spectest ask` 说人话即可；用例由 AI 生成，你负责审和跑。

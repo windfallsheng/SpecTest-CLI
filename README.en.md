@@ -4,6 +4,8 @@
 
 SpecTest is the **testing base** of the Spec\* ecosystem. It takes the test specs produced by SpecCore (`020-specs/` TEST.md, acceptance criteria AC) as its single source of truth, then generates professional test cases, executes them, and enforces quality gates automatically. Testers no longer mine test cases by hand from hundreds of pages of PRD, and regression testing no longer relies on "I remember this needs testing."
 
+**Spec\* ecosystem trio**: [SpecProt](https://github.com/windfallsheng/SpecProt-CLI) (finalize) → [SpecCore](https://github.com/windfallsheng/SpecCore) (spec & dev) → [SpecTest](https://github.com/windfallsheng/SpecTest-CLI) (verify).
+
 **In one sentence**: hand "what to test" to the spec, "how to test" to AI, and "how did it go" to the machine.
 
 ---
@@ -25,6 +27,10 @@ Traditional testing pains, resolved one by one:
 ## Quick Start (5 minutes)
 
 ```bash
+# 0. Upgrade (if you have an older version)
+npm update -g spectest-cli   # upgrade to the latest
+spectest --version           # verify; the CLI prompts at init when a newer version exists
+
 # 1. Install globally
 npm install -g spectest-cli   # 命令名仍是 spectest
 
@@ -144,6 +150,9 @@ vague intent → solid spec  →  build by spec, emit TEST.md → generate & run
 ---
 
 ## FAQ
+
+**Q: How do I upgrade SpecTest?**
+Run `npm update -g spectest-cli` to upgrade and `spectest --version` to verify. `init` checks npm for newer versions and prints the upgrade command (24h cache, silent on network failure).
 
 **Q: I can't code. Can I still use it?**
 Yes. Install, then one `spectest ask` in plain language; AI generates the cases — you review and run.

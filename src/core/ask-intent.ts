@@ -19,6 +19,7 @@ export type TestIntent =
   | 'init'            // 初始化测试项目
   | 'plan'            // 测试计划
   | 'gen'             // 生成测试用例（AI 接力）
+  | 'full_run'        // 生成用例并跑完执行/门禁全程（编排意图）
   | 'api'             // 接口测试用例生成
   | 'gap'             // 覆盖缺口检测
   | 'run'             // 执行测试
@@ -79,10 +80,19 @@ const TEST_COMMAND_MAPPINGS: TestCommandMapping[] = [
     id: 'gen',
     intent: 'gen',
     priority: 98,
-    triggers: ['生成测试用例', '生成用例', '补用例', '写测试用例', '补测试用例'],
-    patterns: ['生成(.+)用例', '补(.+)用例', '给(.+)写测试', '写(.+)用例'],
+    triggers: ['生成测试用例', '生成用例', '补用例', '写测试用例', '补测试用例', '按交接清单生成用例', '根据交接清单生成用例', '按交接清单补用例', '按交接清单写用例'],
+    patterns: ['生成(.+)用例', '补(.+)用例', '给(.+)写测试', '写(.+)用例', '(按|根据|依据)交接清单(.+)?(生成|补|写)(.+)?用例', '交接清单(.+)?用例'],
     description: '生成测试用例 — 骨架预建 + [SPECTEST_PROMPT] AI 接力（exitCode 10）',
     example: 'spectest gen -i Q1 --type unit',
+  },
+  {
+    id: 'full-run',
+    intent: 'full_run',
+    priority: 99,
+    triggers: ['生成用例并执行', '生成用例并跑门禁', '生成用例并跑完门禁', '按交接清单生成用例并跑完门禁', '生成用例跑完全程', '生成用例并跑完全程', '生成并执行测试'],
+    patterns: ['(生成|交接清单).{0,12}(并|然后|接着).{0,8}(执行|门禁|跑完|跑完全程)'],
+    description: '生成用例并跑完执行/门禁全程 — 路由 gen（骨架预建 → [SPECTEST_PROMPT] AI 接力写用例 → 接力指引自动 apply → run → gate 全链）',
+    example: 'spectest ask "按交接清单生成用例并跑完门禁"',
   },
   {
     id: 'gate',
@@ -373,6 +383,18 @@ function extractTestParams(input: string): Record<string, string> {
   const envMatch = input.match(/环境[：:\s]*([^,，\s]+)/);
   if (envMatch) params.env = envMatch[1];
 
+  // 交接清单路径（gen --handoff 上下文：「按交接清单 Iteration-Q1/TEST_HANDOFF.md 生成用例」）
+  const handoffMatch = input.match(/交接清单[：:\s]+([^\s,，]+)/) || input.match(/--handoff[=\s]+(\S+)/);
+  if (handoffMatch) params.handoff = handoffMatch[1];
+
+  // 端名（gen/api/verify 上下文：「生成 h5-mobile 的用例」「端 admin-web」）
+  const platformMatch = input.match(/(?:端|平台)[：:\s]*([a-zA-Z][\w-]*)/) || input.match(/(?:-p|--platform)[=\s]+(\S+)/) || input.match(/([a-zA-Z][\w-]*)\s*的用例/);
+  if (platformMatch) params.platform = platformMatch[1];
+
+  // 功能单元（gen 上下文：「单元 yudingguanli」）
+  const unitMatch = input.match(/单元[：:\s]*([^\s,，]+)/) || input.match(/(?:-u|--unit)[=\s]+(\S+)/);
+  if (unitMatch) params.unit = unitMatch[1];
+
   return params;
 }
 
@@ -391,6 +413,7 @@ export function getIntentLabel(intent: TestIntent): string {
     init: '🧱 初始化测试项目',
     plan: '📋 生成测试计划',
     gen: '⚙️ 生成测试用例',
+    full_run: '🚀 生成用例并跑完执行/门禁全程',
     api: '🔌 生成接口测试用例',
     gap: '🕳️ 检测覆盖缺口',
     run: '▶️ 执行测试',

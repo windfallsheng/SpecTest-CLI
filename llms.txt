@@ -1,0 +1,11 @@
+# SpecTest
+
+> SpecTest is a spec-driven test CLI for AI coding agents: it turns test specs (TEST.md + acceptance criteria) into executable test cases, runs them through a three-layer pipeline (static → contract → host framework), and enforces an eight-point quality gate before release.
+
+## Key facts
+
+- Install: `npm i -g spectest-cli` (command: `spectest`)
+- Docs: [README.md](README.md) · [docs/command-reference.md](docs/command-reference.md)
+- Part of the Spec* ecosystem: [SpecCore](https://github.com/windfallsheng/SpecCore-ts) → SpecTest → [SpecProt](https://github.com/windfallsheng/SpecProt-CLI)
+- Language: TypeScript, Node.js 18+
+- Key features: spec-anchored case generation, full-layer regression (`run` no-arg), quality gate (`gate`), visual review, step-isolation protocol (`--resume`)

@@ -47,6 +47,9 @@ describe('意图词典命中（与 speccore ask 同构评分）', () => {
     ['设置覆盖率为 85', 'config-set', 'high'],
     ['初始化', 'init', 'high'],
     ['初始化测试项目', 'init', 'high'],
+    ['按交接清单生成用例并跑完门禁', 'full-run', 'high'],
+    ['生成用例并执行', 'full-run', 'high'],
+    ['按交接清单生成用例', 'gen', 'high'],
   ];
 
   it.each(hitCases)('「%s」→ %s（%s）', (input, command, level) => {
@@ -138,11 +141,11 @@ describe('置信度分层（high ≥70 / medium 45~69 / low <45）', () => {
 // ============================================================
 
 describe('词典完整性', () => {
-  it('覆盖 23 个意图，id 唯一且示例以 spectest 开头', () => {
+  it('覆盖 24 个意图，id 唯一且示例以 spectest 开头', () => {
     const mappings = getAllTestMappings();
-    expect(mappings).toHaveLength(23);
+    expect(mappings).toHaveLength(24);
     const ids = mappings.map((m) => m.id);
-    expect(new Set(ids).size).toBe(23);
+    expect(new Set(ids).size).toBe(24);
     for (const m of mappings) {
       expect(m.example.startsWith('spectest ')).toBe(true);
       expect(m.triggers.length).toBeGreaterThan(0);
@@ -235,7 +238,7 @@ describe('showAllIntents（ask --list）', () => {
     logSpy.mockRestore();
   });
 
-  it('按六组分类展示全部 23 个意图', () => {
+  it('按六组分类展示全部 24 个意图', () => {
     showAllIntents();
     const out = logSpy.mock.calls.map((c) => c.join(' ')).join('\n');
     for (const group of ['⚙️ 生成面', '▶️ 执行面', '🚧 门禁面', '📊 度量面', '🐛 缺陷面', '🛠️ 配置与状态']) {
@@ -244,6 +247,7 @@ describe('showAllIntents（ask --list）', () => {
     const cliName: Record<string, string> = {
       'bug-close': 'bug close', 'bug-list': 'bug list',
       'config-set': 'config set', 'config-get': 'config',
+      'full-run': 'gen',
     };
     for (const m of getAllTestMappings()) {
       expect(out).toContain(`spectest ${cliName[m.id] || m.id}`);

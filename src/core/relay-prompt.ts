@@ -21,11 +21,22 @@ const SCENARIO_LABEL: Record<string, string> = {
 /** 前端端名单：这些端的 UI 用例需同步产出 playwright 视觉回归测试 */
 const FRONTEND_PLATFORMS = new Set(['h5-mobile', 'admin-web', 'app', 'miniapp']);
 
+/** gen --handoff 交接上下文（源自 SpecCore TEST_HANDOFF.md 二节执行状态） */
+export interface HandoffRelayContext {
+  mode: 'reference' | 'copy';
+  /** 交接清单绝对路径（回写命令复用：copy 模式下 apply 必须回指清单定位 specDir） */
+  handoffPath: string;
+  /** ❌>0 的失败任务行——生成回归验证用例重点 */
+  failedRows: { taskId: string; platform: string; fail: number; pass: number; total: number }[];
+  /** 未核对任务行——生成用例时同步补齐执行事实 */
+  unreviewedRows: { taskId: string; platform: string }[];
+}
+
 /**
  * 生成接力 prompt（骨架 → 宿主 AI）
  */
 export function buildGenRelayPrompt(
-  projectRoot: string, iteration: string, result: SkeletonResult
+  projectRoot: string, iteration: string, result: SkeletonResult, handoff?: HandoffRelayContext
 ): string {
   const lines: string[] = [];
 
@@ -42,6 +53,11 @@ export function buildGenRelayPrompt(
       lines.push(`- \`${g.platform}/${g.unit}\` — ${g.reason}`);
     }
     lines.push('');
+  }
+
+  // ── 交接上下文（gen --handoff：SpecCore 用例执行状态回流）──
+  if (handoff) {
+    lines.push(...buildHandoffBlock(handoff));
   }
 
   // ── 骨架清单 ──
@@ -71,15 +87,55 @@ export function buildGenRelayPrompt(
   lines.push('8. 前端端 UI 用例的视觉回归测试随用例同步生成（见各套件「视觉回归要求」节）');
   lines.push('9. 未配置视觉模型时，视觉回归仍生成并执行（像素比对由 playwright 完成），仅基线确认/失败分析需人工或 visual-review');
   lines.push('');
-  lines.push(`## 完成后回写`);
+  lines.push(`## 完成后回写与执行（全链）`);
   lines.push('');
   lines.push(`\`\`\`bash`);
+  if (handoff) {
+  lines.push(`spectest gen -i ${iteration} --apply --handoff ${handoff.handoffPath}`);
+} else {
   lines.push(`spectest gen -i ${iteration} --apply`);
+}
+  lines.push(`spectest run -i ${iteration} --pipeline   # 三层链全自动（静态验证 → 契约 → 宿主框架）`);
+  lines.push(`spectest gate -i ${iteration}              # 八项门禁硬结论`);
   lines.push(`\`\`\``);
   lines.push('');
   lines.push(`apply 会 zod 校验 → 登记追溯矩阵 → 重建索引 → 报告骨架完成度（空 AC 继续接力补齐）。`);
+  lines.push(`回写完成后默认继续跑 \`run --pipeline\` 与 \`gate\`，拿到门禁结论后向用户汇报——「一句话跑完全程」，无需逐条追问。`);
 
   return lines.join('\n');
+}
+
+/** 交接上下文节：失败任务回归重点 + 核对缺口 + 交接模式提示 */
+function buildHandoffBlock(handoff: HandoffRelayContext): string[] {
+  const lines: string[] = [];
+  lines.push('## 🔁 交接上下文（源自 SpecCore TEST_HANDOFF.md）');
+  lines.push('');
+  lines.push(`交接模式：\`${handoff.mode}\`${handoff.mode === 'copy' ? '（交付物已复制，Spec 源以清单所在目录为基准）' : '（路径引用，Spec 源位于 SpecCore 迭代目录）'}。`);
+  lines.push('');
+
+  if (handoff.failedRows.length > 0) {
+    lines.push('### 回归重点：以下任务的用例执行存在 ❌ 失败');
+    lines.push('');
+    lines.push('| 子任务 | 端 | ✅ 通过 | ❌ 失败 |');
+    lines.push('| :--- | :--- | :---: | :---: |');
+    for (const r of handoff.failedRows) {
+      lines.push(`| ${r.taskId} | ${r.platform} | ${r.pass} | ${r.fail} |`);
+    }
+    lines.push('');
+    lines.push('涉及上述端的用例，请为失败场景额外生成验证/回归用例（覆盖失败数据构造与恢复路径），并在 tags 中加 `regression` 标记。');
+    lines.push('');
+  }
+
+  if (handoff.unreviewedRows.length > 0) {
+    lines.push('### 核对缺口：以下任务用例执行状态未核对');
+    lines.push('');
+    for (const r of handoff.unreviewedRows) {
+      lines.push(`- \`${r.taskId}\`（${r.platform}）— SpecCore 侧未完成 TC-XXX 核对，生成用例时请勿臆造执行结果`);
+    }
+    lines.push('');
+  }
+
+  return lines;
 }
 
 function buildSuiteBlock(p: PreparedSuite, iteration: string): string[] {

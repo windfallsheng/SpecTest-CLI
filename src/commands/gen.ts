@@ -1,9 +1,11 @@
-import path from 'path';
 import { Spinner, logger } from '../utils/logger.js';
 import { ensureProjectRoot, loadContext, updateContext } from '../core/context.js';
 import { prebuildSuites, type TestTypeName, type SkeletonOptions } from '../core/suite-skeleton.js';
-import { buildGenRelayPrompt } from '../core/relay-prompt.js';
+import { buildGenRelayPrompt, type HandoffRelayContext } from '../core/relay-prompt.js';
 import { applyGeneratedCases } from '../core/suite-apply.js';
+import { readHandoffManifest, type ParsedHandoff } from '../core/handoff-reader.js';
+import { slugify } from '../core/spec-reader.js';
+import path from 'path';
 
 export interface GenOptions {
   iteration?: string;
@@ -14,6 +16,8 @@ export interface GenOptions {
   apply?: boolean;
   /** 独立输入通道：自备规格目录（与 020-specs 同构 {单元}/{端名}/TEST.md） */
   specDir?: string;
+  /** SpecCore 交接清单（TEST_HANDOFF.md）：期次/范围/specDir 由清单权威声明 */
+  handoff?: string;
 }
 
 /**
@@ -22,15 +26,58 @@ export interface GenOptions {
  * 模式一（默认）：CLI 预建骨架（矩阵登记 + SUITE.yaml + 端专属模板指令）
  *                → 输出 [SPECTEST_PROMPT] → exitCode 10（宿主 AI 接力生成用例）
  * 模式二（--apply）：AI 生成用例后回写（zod 校验 → 矩阵登记 → 索引重建 → 完成度门卫）
+ *
+ * --handoff：消费 SpecCore done 收尾生成的 TEST_HANDOFF.md——
+ *   清单五节确定性解析 → pending_fixes 门卫（报缺不脑补）→ 清单范围定向骨架
+ *   → 用例执行状态（✅/❌/⚠️）回流接力 prompt（失败任务回归重点）。
  */
 export async function genCommand(options: GenOptions): Promise<void> {
   const projectRoot = ensureProjectRoot();
   const context = loadContext(projectRoot);
-  const iteration = options.iteration || context.currentIteration;
+
+  // ── 交接清单通道：SpecCore TEST_HANDOFF.md（范围/期次/specDir 权威声明）──
+  let handoff: ParsedHandoff | null = null;
+  if (options.handoff) {
+    try {
+      handoff = readHandoffManifest(options.handoff);
+    } catch (error) {
+      logger.error(`交接清单读取失败：${error instanceof Error ? error.message : error}`);
+      process.exit(1);
+    }
+  }
+
+  const iteration = options.iteration || handoff?.iteration || context.currentIteration;
 
   if (!iteration) {
     logger.error('请指定期次名称：spectest gen -i <期次>');
     process.exit(1);
+  }
+
+  // 期次以清单为准（-i 冲突时提示，不静默）
+  if (handoff && options.iteration && options.iteration !== handoff.iteration) {
+    logger.warn(`⚠️ -i ${options.iteration} 与交接清单期次 ${handoff.iteration} 不一致，以清单为准`);
+  }
+
+  // ── 交接门卫：pending_fixes 报缺不脑补（apply 与接力两条路统一拦截）──
+  if (handoff) {
+    if (handoff.pendingFixes.length > 0) {
+      logger.error(`⛔ 交接清单存在 ${handoff.pendingFixes.length} 项待补充事实源（报缺不脑补），拒绝生成：`);
+      for (const p of handoff.pendingFixes) logger.error(`   - [ ] ${p}`);
+      console.log('');
+      logger.info('请先在 SpecCore 侧修复事实源（补需求/重跑 analyze/重跑 done 刷新清单），再重新 gen。');
+      process.exit(1);
+    }
+    if (handoff.missingSpecs.length > 0) {
+      logger.error('⛔ 清单声明的规格无 TEST.md 可锚（报缺不脑补），拒绝生成：');
+      for (const m of handoff.missingSpecs) logger.error(`   - ${m.unitDir}/${m.platform}`);
+      console.log('');
+      logger.info('请先在 SpecCore 侧完成该单元该端的用例规格（analyze），重跑 done 刷新清单。');
+      process.exit(1);
+    }
+    if (handoff.specPairs.length === 0) {
+      logger.error('⛔ 交接清单无用例规格——请先完成 SpecCore analyze 阶段');
+      process.exit(1);
+    }
   }
 
   // ── 模式二：apply 回写 ──
@@ -42,7 +89,7 @@ export async function genCommand(options: GenOptions): Promise<void> {
         platform: options.platform,
         unit: options.unit,
         testType: options.type,
-        specDir: options.specDir,
+        specDir: handoff ? handoff.manifestDir : options.specDir,
       });
       spinner.stop('');
       displayApplyResult(projectRoot, iteration, result);
@@ -59,12 +106,33 @@ export async function genCommand(options: GenOptions): Promise<void> {
 
   let result;
   try {
-    const opts: SkeletonOptions = { platform: options.platform, unit: options.unit, testType: options.type, specDir: options.specDir };
+    const opts: SkeletonOptions = {
+      platform: options.platform,
+      unit: options.unit,
+      testType: options.type,
+      specDir: handoff ? handoff.manifestDir : options.specDir,
+    };
     result = prebuildSuites(projectRoot, iteration, opts);
     spinner.stop('');
   } catch (error) {
     spinner.fail(`骨架预建失败：${error}`);
     process.exit(1);
+  }
+
+  // ── 交接范围收窄：清单声明的 (单元, 端) 对是唯一范围（清单外不生成）──
+  if (handoff) {
+    const wanted = new Set(handoff.specPairs.map((p) => `${slugify(p.unitDir)}::${p.platform}`));
+    result = { ...result, prepared: result.prepared.filter((p) => wanted.has(`${p.unitSlug}::${p.platform}`)) };
+
+    const found = new Set(result.prepared.map((p) => `${p.unitSlug}::${p.platform}`));
+    const missing = handoff.specPairs.filter((p) => !found.has(`${slugify(p.unitDir)}::${p.platform}`));
+    if (missing.length > 0) {
+      logger.error('⛔ 清单声明的规格在交接目录中缺失（报缺不脑补），拒绝生成：');
+      for (const m of missing) logger.error(`   - ${m.unitDir}/${m.platform}（${m.testRelPath}）`);
+      console.log('');
+      logger.info('请检查交接模式：reference 模式下确认 SpecCore 迭代目录完整；copy 模式下确认交付物已复制到位。');
+      process.exit(1);
+    }
   }
 
   // ── 增量拆分：已有用例且 spec 未变的套件复用（全量层资产），不进接力清单 ──
@@ -100,7 +168,20 @@ export async function genCommand(options: GenOptions): Promise<void> {
   }
 
   // AI 接力：输出 prompt + exitCode 10（仅待接力套件）
-  const prompt = buildGenRelayPrompt(projectRoot, iteration, { ...result, prepared: toRelay });
+  const relayCtx: HandoffRelayContext | undefined = handoff
+    ? {
+        mode: handoff.mode,
+        handoffPath: path.resolve(options.handoff || ''),
+        failedRows: handoff.caseRows
+          .filter((r) => r.fail > 0)
+          .map((r) => ({ taskId: r.taskId, platform: r.platform, fail: r.fail, pass: r.pass, total: r.total })),
+        unreviewedRows: handoff.caseRows
+          .filter((r) => !r.reviewed)
+          .map((r) => ({ taskId: r.taskId, platform: r.platform })),
+      }
+    : undefined;
+
+  const prompt = buildGenRelayPrompt(projectRoot, iteration, { ...result, prepared: toRelay }, relayCtx);
   process.stdout.write(prompt + '\n');
   process.exitCode = 10;
 }

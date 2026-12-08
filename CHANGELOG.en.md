@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.0 (2026-12-08)
+
+- `gen` gains `--handoff <manifest>`: consumes the SpecCore `TEST_HANDOFF.md` produced at done closing (deterministic five-section parsing) — iteration / scope / specDir are authoritatively declared by the manifest (reference mode → SpecCore iteration dir; copy mode → copied deliverables dir); skeleton prebuild is scoped to the manifest (units outside are skipped); case execution status (TC-XXX check ✅/❌/⚠️) flows back into the relay prompt (failed tasks enter a "regression focus" section, unreviewed tasks a "review gap" section, regression cases tagged `regression`)
+- `--handoff` gatekeeper (never-guess rule): non-empty pending_fixes, declared specs without TEST.md, or specs missing from the handoff dir — all three gap classes refuse generation (exit 1) with SpecCore-side fix guidance; never fabricate cases from empty specs
+- `init` update check: prompts `npm update -g spectest-cli` when a newer version exists on npm (24h cache `.spectest/local/version-check.json`, silent on network failure) — aligned with speccore init
+- ask orchestration intent `full-run`: "生成用例并跑完门禁" runs the whole chain in one sentence — routes to gen (with --handoff passthrough), and the relay prompt's "write-back & execute" section now lists `run --pipeline` / `gate` so the host AI continues to the gate verdict by default; unattended shape: first generation AI-orchestrated, case reuse purely CLI
+- README quick start gains a "# 0. Upgrade" step + FAQ "How to upgrade SpecTest"; docs/quick-start.md install section gains an upgrade note
+- New handoff-reader parser tests (5 cases) + init upgrade-check semver comparison tests (7 cases: same-version silent / patch / minor / major / v-prefix / zero-padding / newer-local no false alarm); full suite 190 passed + 2 conditional skips
+- Fix: relay write-back command now carries `--handoff` (copy-mode `--apply` re-points to the manifest-located specDir instead of the wrong spec dir); ask intent gains handoff phrasing (routes to `gen --handoff`) plus handoff/platform/unit param extraction, and the gen executor passes through `-t/--spec-dir/--handoff`; README/quick-start document the handoff flow (SpecCore done → `[SPECCORE_HANDOFF]` → `gen --handoff`)
+
 ## 0.3.3 (2026-10-08)
 
 - Owner resolution gains a third fact source: the SpecCore unit-level declaration (`010-requirements/features/{unit}/_matrix.md` owners section, confirmed) — aligned with SpecCore v8.3.302 owner-first design; determined at gen time without waiting for taskify

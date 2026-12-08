@@ -54,6 +54,7 @@ const CLI_CMD: Record<string, string> = {
   'config-get': 'config',
   'visual-review': 'visual-review',
   'export': 'export',
+  'full-run': 'gen',
 };
 
 /** 意图 → 必需参数（缺任一则输出 [SPECTEST_NEEDS_INFO]，不执行） */
@@ -147,6 +148,8 @@ function showLowConfidence(results: TestIntentResult[], input: string): void {
   console.log('');
   console.log('你可以这样说：');
   console.log('  - "生成测试用例"');
+  console.log('  - "按交接清单生成用例"');
+  console.log('  - "生成用例并跑完门禁"');
   console.log('  - "跑一下测试"');
   console.log('  - "质量门禁能不能放行"');
   console.log('  - "记录缺陷 --case-id TS-xxx-AC-001 标题 金额精度丢失"');
@@ -159,6 +162,7 @@ function showNoMatch(input: string): void {
   console.log('你可以这样说：');
   console.log('  - "初始化测试项目"');
   console.log('  - "生成测试用例" / "生成接口测试"');
+  console.log('  - "按交接清单生成用例" / "生成用例并跑完门禁"');
   console.log('  - "跑一下测试" / "跑契约" / "跑回归"');
   console.log('  - "质量门禁" / "看看测试状态"');
   console.log('  - "记录缺陷 --case-id TS-xxx-AC-001 标题 xxx"');
@@ -169,6 +173,8 @@ function showUsage(): void {
   console.log('');
   console.log('示例：');
   console.log('  spectest ask "生成测试用例"');
+  console.log('  spectest ask "按交接清单 Iteration-Q1/TEST_HANDOFF.md 生成用例"');
+  console.log('  spectest ask "生成用例并跑完门禁"     # 一句话跑完全程：生成 → 执行 → 门禁');
   console.log('  spectest ask "跑一下测试"');
   console.log('  spectest ask "质量门禁能不能放行"');
   console.log('  spectest ask "记录缺陷 --case-id TS-xxx-AC-001 标题 金额精度丢失"');
@@ -194,9 +200,10 @@ async function executeIntent(id: string, p: Record<string, any>): Promise<void> 
       await planCommand({ iteration: p.iteration, goal: p.goal });
       break;
     }
-    case 'gen': {
+    case 'gen':
+    case 'full-run': {
       const { genCommand } = await import('./gen.js');
-      await genCommand({ iteration: p.iteration, platform: p.platform, unit: p.unit });
+      await genCommand({ iteration: p.iteration, platform: p.platform, unit: p.unit, type: p.type, specDir: p.specDir, handoff: p.handoff });
       break;
     }
     case 'api': {
@@ -320,7 +327,8 @@ function buildCliArgs(id: string, p: Record<string, any>): string {
   switch (id) {
     case 'init': flag('-i', p.iteration); break;
     case 'plan': flag('-i', p.iteration); flag('--goal', p.goal); break;
-    case 'gen': flag('-i', p.iteration); flag('-p', p.platform); flag('-u', p.unit); break;
+    case 'gen':
+    case 'full-run': flag('-i', p.iteration); flag('-p', p.platform); flag('-u', p.unit); flag('-t', p.type); flag('--spec-dir', p.specDir); flag('--handoff', p.handoff); break;
     case 'api': flag('-i', p.iteration); flag('-p', p.platform); break;
     case 'gap': flag('-i', p.iteration); break;
     case 'run': flag('-i', p.iteration); flag('--suite', p.suite); break;
@@ -366,7 +374,7 @@ export function showAllIntents(): void {
     '🛠️ 配置与状态': [],
   };
   for (const m of mappings) {
-    if (['init', 'plan', 'gen', 'api'].includes(m.id)) groups['⚙️ 生成面'].push(m);
+    if (['init', 'plan', 'gen', 'api', 'full-run'].includes(m.id)) groups['⚙️ 生成面'].push(m);
     else if (['run', 'verify', 'contract-run', 'regress', 'impact', 'gap'].includes(m.id)) groups['▶️ 执行面'].push(m);
     else if (['gate'].includes(m.id)) groups['🚧 门禁面'].push(m);
     else if (['report', 'summary', 'trend', 'archive'].includes(m.id)) groups['📊 度量面'].push(m);

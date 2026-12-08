@@ -105,6 +105,7 @@ program
   .option('-t, --type <type>', '测试类型：unit, integration, e2e, api, performance, security', 'unit')
   .option('--spec-dir <path>', '独立输入通道：自备规格目录（{单元}/{端名}/TEST.md，与 020-specs 同构）')
   .option('--apply', 'AI 生成用例后的回写模式（zod 校验 + 矩阵登记 + 索引重建）')
+  .option('--handoff <path>', 'SpecCore 交接清单通道（TEST_HANDOFF.md：期次/范围/specDir 权威声明）')
   .action(genCommand);
 
 // 5. 生成 API 测试
@@ -314,7 +315,7 @@ program.addHelpText('beforeAll', `
   1. ask           → 自然语言智能入口（说人话，自动识别意图并执行）
   2. init          → 初始化测试项目（自动生成环境模板）
   3. plan          → 生成测试计划（策略、风险、时间线）
-  4. gen           → 从 AC 生成测试用例（已有用例复用；--spec-dir 自备规格目录）
+  4. gen           → 从 AC 生成测试用例（已有用例复用；--spec-dir 自备规格；--handoff 消费交接清单）
   5. api           → 从 API Contract 生成接口测试
   6. gap           → 检测覆盖缺口
   7. run           → 执行测试流水线（无参 = 全量回归，跨期次逐期推进）
@@ -342,6 +343,7 @@ program.addHelpText('beforeAll', `
   spectest plan --iteration Q1 --goal "订单导出功能"
   spectest gen --iteration Q1 --type unit
   spectest gen --iteration Q1 --spec-dir ./my-specs
+  spectest gen --handoff ./Iteration-Q1/TEST_HANDOFF.md
   spectest api --iteration Q1
   spectest gap --iteration Q1
   spectest run --iteration Q1 --suite TS-123456

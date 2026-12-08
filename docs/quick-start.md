@@ -8,12 +8,18 @@
 - 一个 SpecCore 项目（含 `020-specs/` 测试规格；没有也没关系，教程附了造样例的办法）
 - 一个能协作的 AI 编程工具（生成用例时 AI 接力用；不用 AI 也可以手工写用例）
 
-## 第 0 步：安装
+## 第 0 步：安装与升级
 
 ```bash
-npm install -g spectest-cli   # 命令名仍是 spectest
+# ① 首次安装（命令名仍是 spectest）
+npm install -g spectest-cli
 spectest --version   # 看到版本号即成功
+
+# ② 后续升级：升级到最新版（init 时 CLI 也会检测 npm 新版并提示升级命令）
+npm update -g spectest-cli
 ```
+
+> **AI 工具**：SpecTest 不生成工具命令文件，无需指定工具参数——各 AI IDE 的 `/spec-*` 命令文件由 SpecCore 侧统一管理（`speccore init --tools cursor,trae,...`，逗号分隔，默认全部）。
 
 ## 第 1 步：初始化
 
@@ -48,6 +54,16 @@ spectest gen --iteration Q1 --apply
 `--apply` 会 zod 校验每个用例文件 → 登记追溯矩阵（AC ↔ 用例双向可见）→ 重建索引 → 报告骨架完成度。看到"骨架完成度 100%"就齐了；有 AC 空缺会提示补齐。
 
 > **不想用 AI 怎么办**：手工照 `SCAFFOLD.md` 里的结构写 yaml 用例文件，再 `--apply`，效果一样。
+
+### 从 SpecCore 交接清单直接生成（--handoff）
+
+如果 SpecCore 侧开启了交接线（`.speccore.yml` 的 `settings.tests.handoff`），`speccore done` 收尾会生成交接清单 TEST_HANDOFF.md 并输出 `[SPECCORE_HANDOFF]` 标记。按标记接棒，不用再走上面的常规 gen：
+
+```bash
+spectest gen --handoff ./Iteration-Q1/TEST_HANDOFF.md
+```
+
+清单声明了期次、功能单元范围与规格目录（reference=路径引用 / copy=已复制交付物），SpecTest 直接按清单生成，省去重复扫描。清单「四、待补充清单」非空时拒绝生成（报缺不脑补），先回 SpecCore 修复再重跑 done 刷新清单。
 
 ### 增量生成的妙处
 
@@ -140,6 +156,8 @@ spectest archive -i Q1     # 期次归档（快照随附用例副本，可随时
 
 ```bash
 spectest ask "跑一下测试"              # 说人话，自动识别意图
+spectest ask "按交接清单生成用例"        # 说人话消费 SpecCore 交接清单
+spectest ask "生成用例并跑完门禁"    # 一句话跑完全程：AI 接力写用例后自动 apply → run → gate
 spectest ask "质量门禁能不能放行"       # 等价 gate
 spectest ask "记录缺陷 用例 TS-xxx-AC-001 标题 金额精度丢失"
 ```

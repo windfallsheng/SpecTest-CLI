@@ -5,6 +5,17 @@ import { Spinner, logger } from '../utils/logger.js';
 import { i18n } from '../i18n/index.js';
 import { ensureProjectRoot, findProjectRoot } from '../core/context.js';
 
+/** 版本号从 package.json 动态读取（发版只改一处，杜绝硬编码漂移） */
+const CURRENT_VERSION: string = (() => {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const pkg = require(path.join(__dirname, '..', '..', 'package.json')) as { version: string };
+    return pkg.version;
+  } catch {
+    return '0.0.0';
+  }
+})();
+
 export interface InitOptions {
   force?: boolean;
   iteration?: string;
@@ -62,6 +73,7 @@ export async function initCommand(options: InitOptions): Promise<void> {
     createEnvironmentTemplate(spectestDir);
 
     spinner.stop(`✅ ${i18n.t('cmd.init.success')}`);
+    await checkCliUpdate(projectRoot);
     showNextSteps(iteration);
   } catch (error) {
     spinner.fail(`${i18n.t('cmd.init.fail')}: ${error}`);
@@ -167,6 +179,54 @@ function createEnvironmentTemplate(baseDir: string): void {
 
   fs.writeFileSync(envFile, content, 'utf-8');
   logger.info(`📄 已生成环境模板：.spectest/environments/test.yaml（baseUrl 待填写）`);
+}
+
+/**
+ * 升级检测：npm 上有新版本时提示（缓存 24h，网络失败静默跳过）
+ * 对齐 speccore init 的升级提示机制（npm update -g spectest-cli）
+ */
+async function checkCliUpdate(projectRoot: string): Promise<void> {
+  try {
+    const { execSync } = require('child_process');
+    const cachePath = path.join(projectRoot, '.spectest', 'local', 'version-check.json');
+
+    let latest: string | null = null;
+    let shouldCheck = true;
+    if (fs.existsSync(cachePath)) {
+      try {
+        const cache = fs.readJsonSync(cachePath) as { latest?: string; checkedAt?: string };
+        const age = cache.checkedAt ? Date.now() - new Date(cache.checkedAt).getTime() : Infinity;
+        if (cache.latest && age < 24 * 3600 * 1000) {
+          latest = cache.latest;
+          shouldCheck = false;
+        }
+      } catch { /* 缓存损坏，重新检查 */ }
+    }
+
+    if (shouldCheck) {
+      latest = execSync('npm view spectest-cli version', { encoding: 'utf-8', timeout: 8000, stdio: 'pipe' }).trim();
+      fs.ensureDirSync(path.dirname(cachePath));
+      fs.writeJsonSync(cachePath, { latest, checkedAt: new Date().toISOString() });
+    }
+
+    if (latest && isNewerVersion(latest, CURRENT_VERSION)) {
+      logger.info('');
+      logger.info(`🎉 发现新版本: v${latest}（当前: v${CURRENT_VERSION}）`);
+      logger.info(`   👉 升级命令: npm update -g spectest-cli`);
+      logger.info(`   📖 更新日志: https://www.npmjs.com/package/spectest-cli`);
+    }
+  } catch { /* 网络检查失败，静默跳过 */ }
+}
+
+/** semver 比较：latest > current 返回 true（导出供单元测试） */
+export function isNewerVersion(latest: string, current: string): boolean {
+  const a = latest.replace(/^v/, '').split('.').map(Number);
+  const b = current.replace(/^v/, '').split('.').map(Number);
+  for (let i = 0; i < 3; i++) {
+    if ((a[i] ?? 0) > (b[i] ?? 0)) return true;
+    if ((a[i] ?? 0) < (b[i] ?? 0)) return false;
+  }
+  return false;
 }
 
 /**

@@ -49,12 +49,14 @@ spectest ask --list     # 列出全部支持的意图类型
 | `-t, --type <type>` | 测试类型：unit / integration / e2e / api / performance / security（默认 unit） |
 | `--spec-dir <path>` | 独立输入通道：自备规格目录（`{单元}/{端名}/TEST.md`，与 020-specs 同构；给迭代目录自动进 `020-specs/` 层） |
 | `--apply` | 回写模式：zod 校验 + 矩阵登记 + 索引重建 |
+| `--handoff <path>` | SpecCore 交接清单通道（TEST_HANDOFF.md：期次/范围/specDir 权威声明；pending_fixes 非空拒绝生成） |
 
 ```bash
 spectest gen -i Q1                    # 预建骨架 → [SPECTEST_PROMPT] → exitCode 10
 spectest gen -i Q1 --apply            # AI 写好用例后回写校验
 spectest gen -i Q1 --type api         # 按类型过滤
 spectest gen -i Q1 --spec-dir ./my-specs   # 不依赖 SpecCore 迭代目录，读自备规格
+spectest gen --handoff ./Iteration-Q1/TEST_HANDOFF.md  # 消费 SpecCore 交接清单（范围/期次以清单为准）
 ```
 
 ## api — 从 API 契约生成接口测试

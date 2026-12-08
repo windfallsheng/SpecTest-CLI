@@ -1,5 +1,27 @@
 # 更新日志
 
+## 0.5.0（2026-12-08）
+
+### 新功能
+
+- `gen` 新增 `--handoff <清单路径>` 交接清单通道：消费 SpecCore done 收尾生成的 `TEST_HANDOFF.md`（五节确定性解析）——期次/范围/specDir 由清单权威声明（reference 模式指向 SpecCore 迭代目录，copy 模式指向已复制交付物目录）；清单范围定向骨架预建，清单外单元不生成；用例执行状态（TC-XXX 核对闸 ✅/❌/⚠️）回流接力 prompt（❌ 失败任务进「回归重点」节、未核对任务进「核对缺口」节，回归用例 tags 加 `regression`）
+- `--handoff` 门卫（报缺不脑补铁律实装）：清单 pending_fixes 非空、声明规格无 TEST.md、交接目录缺规格——三类缺口一律拒绝生成（exit 1）并给出 SpecCore 侧修复指引，禁止拿空规格编用例
+- `init` 升级检测：npm 上有新版本时提示 `npm update -g spectest-cli`（24h 缓存 `.spectest/local/version-check.json`，网络失败静默跳过）——对齐 speccore init 的升级提示机制
+- ask 编排意图 `full-run`：「生成用例并跑完门禁」一句话跑完全程——路由 gen（含 --handoff 透传），接力 prompt「完成后回写与执行」补 `run --pipeline` / `gate` 全链指引，宿主 AI 接棒写用例后默认跑到底；无人值守形态：首次生成 AI 编排，用例复用后纯 CLI 全自动
+
+### 文档
+
+- README 快速开始补「# 0. 升级」步骤 + FAQ「如何升级 SpecTest」；docs/quick-start.md 安装节补升级提示——补上此前缺失的升级命令说明（对齐 speccore）
+
+### 测试
+
+- 新增 handoff-reader 解析测试 5 例（五节解析/copy 模式/missingSpecs 报缺/空 pending/门卫抛错）+ init 升级检测 semver 比较测试 7 例（同版不提示/patch/minor/major/v 前缀/缺位补零/本地更高不误报），全量 190 通过 + 2 条件跳过
+
+### 修复
+
+- 交接回写命令补 `--handoff`（copy 模式 `--apply` 回指清单定位 specDir，不再找错规格目录）；ask 意图库 gen 补交接清单话术（「按交接清单生成用例」路由到 `gen --handoff`）与 handoff/platform/unit 参数提取，gen 执行分支透传 `-t/--spec-dir/--handoff` 全参数；ask 提示语补交接清单示例
+- README/quick-start 补交接线流程（SpecCore done → `[SPECCORE_HANDOFF]` → `gen --handoff`），命令表 gen 行补 --handoff 示例
+
 ## 0.4.1（2026-11-05）
 
 ### 修复

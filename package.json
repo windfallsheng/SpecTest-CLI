@@ -1,6 +1,6 @@
 {
   "name": "spectest-cli",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "description": "SpecTest - Test by Spec, Not by Guess. Spec-driven test case generation, execution pipeline and quality gate for the Spec* ecosystem.",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -42,13 +42,16 @@
     "node": ">=18.0.0"
   },
   "keywords": [
-    "spec",
-    "test",
-    "sdd",
     "spec-driven-development",
-    "ai",
     "testing",
-    "cli"
+    "test-automation",
+    "e2e-testing",
+    "quality-gate",
+    "ai-agent",
+    "spec-first",
+    "cli",
+    "ai",
+    "sdd"
   ],
   "author": "",
   "license": "MIT"
