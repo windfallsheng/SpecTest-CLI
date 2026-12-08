@@ -27,16 +27,17 @@ Traditional testing pains, resolved one by one:
 ## Quick Start (5 minutes)
 
 ```bash
-# 0. Upgrade (if you have an older version)
-npm update -g spectest-cli   # upgrade to the latest
-spectest --version           # verify; the CLI prompts at init when a newer version exists
-
-# 1. Install globally
-npm install -g spectest-cli   # 命令名仍是 spectest
-
-# 2. Initialize inside a SpecCore project
+# ① First install & init (multiple AI tools supported)
+npm install -g spectest-cli                      # install the CLI globally (command: spectest)
 cd your-project
-spectest init --iteration Q1
+spectest init --iteration Q1                     # init the test base (deploys command/Skill files for all tools)
+spectest init --iteration Q1 --tools cursor,trae # deploy only the selected tools' files (comma-separated)
+# available tools: cursor | trae | trae-cn | windsurf | claude | codebuddy | qoder
+
+# ② Later upgrades (CLI + project files, same multi-tool support)
+npm update -g spectest-cli                       # upgrade the CLI itself (init also hints when a newer version exists)
+spectest init --update                           # incrementally refresh project command/Skill files (config untouched)
+spectest init --update --tools cursor,trae       # same, refreshing only the selected tools
 
 # 3. Generate cases from specs (CLI scaffolds, AI fills in)
 spectest gen --iteration Q1

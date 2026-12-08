@@ -29,18 +29,17 @@ SpecTest 是 Spec\* 生态的**测试底座**。它以 SpecCore 产出的一份�
 ## 快速开始（5 分钟上手）
 
 ```bash
-# 0. 升级（已有旧版本时）
-npm update -g spectest-cli   # 升级到最新版
-spectest --version           # 确认版本；CLI 检测到新版会在 init 时提示
-
-# 1. 安装（全局）
-npm install -g spectest-cli   # 命令名仍是 spectest
-
-# 2. 进入 SpecCore 项目，初始化测试底座
+# ① 首次安装与初始化（可指定多个 AI 工具）
+npm install -g spectest-cli                      # 全局安装 CLI（命令名是 spectest）
 cd 你的项目
-spectest init --iteration Q1
-spectest init --iteration Q1 --tools cursor,trae   # 只生成指定工具的命令/Skill（逗号分隔，默认全部）
+spectest init --iteration Q1                     # 初始化测试底座（默认部署全部工具的命令/Skill 文件）
+spectest init --iteration Q1 --tools cursor,trae # 只生成指定工具的命令/Skill（逗号分隔）
 # 可选工具: cursor | trae | trae-cn | windsurf | claude | codebuddy | qoder
+
+# ② 后续升级（CLI 本体 + 项目命令文件，同样可指定多工具）
+npm update -g spectest-cli                       # 升级 CLI 本体到最新版（init 时也会提示新版）
+spectest init --update                           # 增量刷新项目内命令/Skill 文件（不重置配置）
+spectest init --update --tools cursor,trae       # 同上，只刷新指定工具的命令文件
 
 # 3. 从规格生成测试用例（CLI 预建骨架，AI 接力填充）
 spectest gen --iteration Q1

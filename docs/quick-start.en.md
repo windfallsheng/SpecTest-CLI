@@ -8,12 +8,18 @@
 - A SpecCore project (with `020-specs/` test specs)
 - An AI coding tool for case generation relay (optional — you can write cases by hand)
 
-## Step 0: Install
+## Step 0: Install & Upgrade
 
 ```bash
+# ① First install
 npm install -g spectest-cli   # 命令名仍是 spectest
-spectest --version   # a version number means success
+spectest --version            # a version number means success
+
+# ② Later upgrades
+npm update -g spectest-cli    # upgrade to the latest (init also hints when a newer version exists)
 ```
+
+> **AI tools (optional)**: `spectest init` deploys 17 `test-*` Skills to `.agents/skills/` (auto-read by Qoder & other IDEs) + 5 `/test-*` commands to all tool dirs by default. Deploy only some: `spectest init --tools cursor,trae,qoder` (comma-separated; default all: cursor | trae | trae-cn | windsurf | claude | codebuddy | qoder). Incremental refresh for an initialized project: `spectest init --update --tools <tools>` (config untouched).
 
 ## Step 1: Initialize
 
