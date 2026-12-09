@@ -16,7 +16,8 @@
 
 /** 测试侧意图类型 */
 export type TestIntent =
-  | 'init'            // 初始化测试项目
+  | 'init'            // 初始化测试工作区
+  | 'iteration_create' // 创建/绑定期次（对齐 speccore iteration create）
   | 'plan'            // 测试计划
   | 'gen'             // 生成测试用例（AI 接力）
   | 'full_run'        // 生成用例并跑完执行/门禁全程（编排意图）
@@ -290,8 +291,17 @@ const TEST_COMMAND_MAPPINGS: TestCommandMapping[] = [
     priority: 62,
     triggers: ['初始化测试', '接入测试', '开始测试', '搭建测试底座', '初始化'],
     patterns: ['初始化(.+)?'],
-    description: '初始化测试项目 — 创建 .spectest/ 目录结构（与 .speccore/ 同级）',
-    example: 'spectest init --iteration Q1',
+    description: '初始化测试工作区 — 创建 .spectest/ 目录（期次绑定用 iteration create）',
+    example: 'spectest init',
+  },
+  {
+    id: 'iteration-create',
+    intent: 'iteration_create',
+    priority: 61,
+    triggers: ['创建期次', '绑定期次', '新建期次', '创建迭代', '绑定迭代'],
+    patterns: ['(创建|绑定)(期次|迭代)(.+)?'],
+    description: '创建/绑定期次 — .spectest/iterations/{期次}/ 锚点 + currentIteration 绑定（对齐 speccore iteration create）',
+    example: 'spectest iteration create -n Q1',
   },
 ];
 
@@ -432,7 +442,8 @@ export function getConfidenceLevel(confidence: number): 'high' | 'medium' | 'low
 
 export function getIntentLabel(intent: TestIntent): string {
   const labels: Record<TestIntent, string> = {
-    init: '🧱 初始化测试项目',
+    init: '🧱 初始化测试工作区',
+    iteration_create: '🔗 创建/绑定期次',
     plan: '📋 生成测试计划',
     gen: '⚙️ 生成测试用例',
     full_run: '🚀 生成用例并跑完执行/门禁全程',

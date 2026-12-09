@@ -30,8 +30,9 @@ Traditional testing pains, resolved one by one:
 # ① First install & init (multiple AI tools supported)
 npm install -g spectest-cli                      # install the CLI globally (command: spectest)
 cd your-project
-spectest init --iteration Q1                     # init the test base (deploys command/Skill files for all tools)
-spectest init --iteration Q1 --tools cursor,trae # deploy only the selected tools' files (comma-separated)
+spectest init                                  # init the test workspace (deploys command/Skill files for all tools)
+spectest iteration create -n Q1                # create/bind the iteration (aligned with speccore iteration create)
+spectest init --tools cursor,trae              # deploy only the selected tools' files (comma-separated)
 # available tools: cursor | trae | trae-cn | windsurf | claude | codebuddy | qoder
 
 # ② Later upgrades (CLI + project files, same multi-tool support)
@@ -94,7 +95,8 @@ The division of labor: **deterministic things are done by the CLI, creative thin
 | Command | Purpose | Example |
 |:---|:---|:---|
 | `ask` | Plain-language smart entry | `spectest ask "run the tests"` |
-| `init` | Initialize the test workspace | `spectest init --iteration Q1` |
+| `init` | Initialize the test workspace | `spectest init` |
+| `iteration create` | Create/bind an iteration | `spectest iteration create -n Q1` (aligned with `speccore iteration create`) |
 | `plan` | Generate a test plan | `spectest plan -i Q1 --goal "order export"` |
 | `gen` | Generate cases from ACs | `spectest gen -i Q1 --type unit` (source-aware: relay auto-carries TECH.md + code_path hints; `--code-dir <dir>` whitebox-scans branches/exceptions/unconventional paths) |
 | `api` | Generate API tests from contracts | `spectest api -i Q1` |

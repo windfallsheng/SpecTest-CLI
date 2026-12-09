@@ -1,6 +1,5 @@
 import path from 'path';
 import fs from 'fs-extra';
-import inquirer from 'inquirer';
 import { Spinner, logger } from '../utils/logger.js';
 import { i18n } from '../i18n/index.js';
 import { ensureProjectRoot, findProjectRoot } from '../core/context.js';
@@ -18,6 +17,7 @@ const CURRENT_VERSION: string = (() => {
 
 export interface InitOptions {
   force?: boolean;
+  /** @deprecated v0.7.1+：期次绑定改用 `spectest iteration create -n <期次>`；本参数仅兼容旧脚本 */
   iteration?: string;
   /** 指定 AI 工具（逗号分隔，默认全部）: cursor | trae | trae-cn | windsurf | claude | codebuddy | qoder */
   tools?: string;
@@ -66,35 +66,9 @@ export async function initCommand(options: InitOptions): Promise<void> {
   spinner.start();
 
   try {
-    // 确定期次
-    let iteration: string | undefined = options.iteration;
-
-    if (!iteration) {
-      // 尝试自动检测
-      iteration = detectIteration(projectRoot);
-
-      if (!iteration) {
-        spinner.stop();
-        const answer = await inquirer.prompt([
-          {
-            type: 'input',
-            name: 'iteration',
-            message: '请输入期次名称（如 Q1）：',
-            validate: (val: string) => val.trim() ? true : '期次名称不能为空',
-          },
-        ]);
-        iteration = answer.iteration as string;
-        spinner.start();
-      }
-    }
-
-    const targetIteration = iteration;
-
-    // 创建目录结构
-    createDirectoryStructure(spectestDir, iteration);
-
-    // 创建初始配置
-    createConfig(spectestDir, iteration);
+    // v0.7.1+：init 只初始化工作区（.spectest/）；期次锚点与绑定由 spectest iteration create 负责
+    createDirectoryStructure(spectestDir);
+    createConfig(spectestDir);
 
     // 生成环境模板（契约执行上手零门槛，baseUrl 留待用户填写）
     createEnvironmentTemplate(spectestDir);
@@ -105,7 +79,22 @@ export async function initCommand(options: InitOptions): Promise<void> {
 
     spinner.stop(`✅ ${i18n.t('cmd.init.success')}`);
     await checkCliUpdate(projectRoot);
-    showNextSteps(iteration);
+
+    if (options.iteration) {
+      // --iteration 弃用兼容：初始化 + 自动绑定（等价 init && iteration create -n）
+      const { createIterationAnchor } = await import('./iteration.js');
+      const anchor = createIterationAnchor(projectRoot, options.iteration);
+      logger.warn(`⚠️  --iteration 已弃用：期次绑定请改用 \`spectest iteration create -n ${options.iteration}\`（本参数后续版本将移除）`);
+      showNextSteps(options.iteration, anchor.specCoreIterationDir);
+    } else {
+      const detected = detectIteration(projectRoot);
+      if (detected) {
+        logger.info(`🔍 检测到 Speccore 当前期次：${detected}`);
+        showNextSteps(detected);
+      } else {
+        showNextSteps(undefined);
+      }
+    }
   } catch (error) {
     spinner.fail(`${i18n.t('cmd.init.fail')}: ${error}`);
     throw error;
@@ -141,7 +130,7 @@ function detectIteration(projectRoot: string): string | undefined {
 /**
  * 创建目录结构
  */
-function createDirectoryStructure(baseDir: string, iteration: string): void {
+function createDirectoryStructure(baseDir: string): void {
   // 与 ARCHITECTURE §4 对齐：全量层用例资产 + 迭代层执行事实
   const dirs = [
     baseDir,
@@ -155,8 +144,7 @@ function createDirectoryStructure(baseDir: string, iteration: string): void {
     path.join(baseDir, 'GLOBAL', 'cases'),
     path.join(baseDir, 'archive'),
     path.join(baseDir, 'trend'),
-    // 迭代层 matrix 由 trace-matrix 按需幂等创建，init 只建期次锚点
-    path.join(baseDir, 'iterations', iteration),
+    // v0.7.1+：期次锚点（iterations/{期次}/）由 spectest iteration create 创建
   ];
 
   for (const dir of dirs) {
@@ -167,7 +155,7 @@ function createDirectoryStructure(baseDir: string, iteration: string): void {
 /**
  * 创建初始配置
  */
-function createConfig(baseDir: string, iteration: string): void {
+function createConfig(baseDir: string): void {
   // config.yaml 标准：只承载会改变 CLI 判定结果的参数（门禁阈值/流水线行为）
   const config = {
     gate: { coverageThreshold: 80, passRateThreshold: 90 },
@@ -263,20 +251,34 @@ export function isNewerVersion(latest: string, current: string): boolean {
 /**
  * 显示下一步提示
  */
-function showNextSteps(iteration: string): void {
-  console.log(`
-${'─'.repeat(50)}
-📋 下一步操作：
-
-  1️⃣  生成测试用例
+function showNextSteps(iteration?: string, specCoreIterationDir?: string | null): void {
+  const stepLines = iteration
+    ? `  1️⃣  生成测试用例
       spectest gen --iteration ${iteration}
 
   2️⃣  检测覆盖缺口
       spectest gap --iteration ${iteration}
 
   3️⃣  查看测试状态
-      spectest status
+      spectest status`
+    : `  1️⃣  创建/绑定期次（对齐 speccore iteration create）
+      spectest iteration create -n <期次名>
 
+  2️⃣  生成测试用例
+      spectest gen --iteration <期次>
+
+  3️⃣  查看测试状态
+      spectest status`;
+  const coreHint = iteration && specCoreIterationDir === null
+    ? `
+⚠️  未找到 SpecCore 迭代目录（020-specs）——gen/run 前请先创建 SpecCore 迭代（speccore iteration create），或使用 --spec-dir 独立规格通道。`
+    : '';
+  console.log(`
+${'─'.repeat(50)}
+📋 下一步操作：
+
+${stepLines}
+${coreHint}
 ${'─'.repeat(50)}
 `);
 }

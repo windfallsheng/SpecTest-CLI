@@ -55,6 +55,7 @@ const CLI_CMD: Record<string, string> = {
   'visual-review': 'visual-review',
   'export': 'export',
   'full-run': 'gen',
+  'iteration-create': 'iteration create',
 };
 
 /** 意图 → 必需参数（缺任一则输出 [SPECTEST_NEEDS_INFO]，不执行） */
@@ -195,6 +196,11 @@ async function executeIntent(id: string, p: Record<string, any>): Promise<void> 
     case 'init': {
       const { initCommand } = await import('./init.js');
       await initCommand({ iteration: p.iteration, force: p.force });
+      break;
+    }
+    case 'iteration-create': {
+      const { iterationCreateCommand } = await import('./iteration.js');
+      await iterationCreateCommand({ name: p.iteration });
       break;
     }
     case 'plan': {
@@ -341,6 +347,7 @@ function buildCliArgs(id: string, p: Record<string, any>): string {
   };
   switch (id) {
     case 'init': flag('-i', p.iteration); break;
+    case 'iteration-create': flag('-n', p.iteration); break;
     case 'plan': flag('-i', p.iteration); flag('--goal', p.goal); break;
     case 'gen':
     case 'full-run': flag('-i', p.iteration); flag('-p', p.platform); flag('-u', p.unit); flag('-t', p.type); flag('--spec-dir', p.specDir); flag('--handoff', p.handoff); flag('--code-dir', p.codeDir); break;

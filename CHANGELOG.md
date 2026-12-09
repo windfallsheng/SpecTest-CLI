@@ -1,5 +1,18 @@
 # 更新日志
 
+## 0.7.1（2026-12-09）
+
+### 变更（init 语义重构：对齐 speccore）
+
+- **`init` 只初始化工作区**：`spectest init` 仅创建 `.spectest/` 目录（配置/环境/报告骨架），不再承担期次初始化；`--iteration` 标弃用（旧脚本仍可用：自动绑定 + 迁移警告）
+- **新增 `spectest iteration create -n <期次>`**：对齐 `speccore iteration create`——创建 `.spectest/iterations/{期次}/` 锚点 + 绑定 currentIteration；SpecCore 迭代目录（020-specs）未就位时如实报缺，提示先 `speccore iteration create`
+- init 下一步提示改为 `spectest iteration create -n <期次名>`；检测到 `.speccore/local/context.json` 时提示已识别期次
+- ask 引擎新增「创建期次/绑定期次」意图（意图库扩至 26 个）
+
+### 测试
+
+- 新增 5 例——iteration create（锚点+绑定 / SpecCore 迭代就位 / 未初始化拒绝 / 幂等 / 空名拒绝），全量 241 通过 + 2 条件跳过
+
 ## 0.7.0（2026-12-09）
 
 ### 新功能（源码结合测试生成三级落地）

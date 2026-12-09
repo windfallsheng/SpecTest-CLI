@@ -27,10 +27,11 @@ Enter the SpecCore project directory (where `.speccore/` and `Iteration-*/` live
 
 ```bash
 cd your-project
-spectest init --iteration Q1
+spectest init
+spectest iteration create -n Q1
 ```
 
-`init` creates the `.spectest/` territory (config, environments, reports…) and records Q1 as the iteration. If `.speccore/local/context.json` exists, the current iteration is auto-detected even without `--iteration`.
+`init` creates the `.spectest/` territory (config, environments, reports…). `iteration create` records Q1 as the iteration (aligned with speccore: the SpecCore iteration is created by `speccore iteration create`; this command only creates the test-side anchor and binds it). If `.speccore/local/context.json` exists, init auto-detects and prints the current iteration.
 
 ## Step 2: Generate Cases (AI Relay)
 

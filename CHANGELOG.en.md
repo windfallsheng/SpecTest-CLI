@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.7.1 (2026-12-09)
+
+### Changes (init semantics refactor, aligned with speccore)
+
+- **`init` only initializes the workspace**: `spectest init` creates just the `.spectest/` directory (config/environments/reports skeleton) and no longer initializes iterations; `--iteration` is deprecated (legacy scripts still work: auto-bind + migration warning)
+- **New `spectest iteration create -n <iteration>`**: aligned with `speccore iteration create` — creates the `.spectest/iterations/{iteration}/` anchor + binds currentIteration; if the SpecCore iteration dir (020-specs) is missing it reports the gap honestly and suggests `speccore iteration create` first
+- init's next-steps output now suggests `spectest iteration create -n <iteration>`; when `.speccore/local/context.json` is detected it prints the recognized iteration
+- The ask engine now understands "create iteration / bind iteration" (intent library grows to 26)
+
+### Tests
+
+- 5 new cases — iteration create (anchor+bind / SpecCore iteration present / uninitialized rejection / idempotent / empty-name rejection); 241 passed + 2 conditional skips
+
 ## 0.7.0 (2026-12-09)
 
 ### New features (source-code-aware test generation, three levels)

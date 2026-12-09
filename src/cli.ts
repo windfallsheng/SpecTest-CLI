@@ -14,6 +14,7 @@ import { aggregateIterationMetrics } from './core/metrics.js';
 
 // 导入命令
 import { initCommand } from './commands/init.js';
+import { iterationCreateCommand } from './commands/iteration.js';
 import { planCommand } from './commands/plan.js';
 import { genCommand } from './commands/gen.js';
 import { apiCommand } from './commands/api.js';
@@ -81,13 +82,22 @@ program
 program
   .command('init')
   .alias('in')
-  .description('初始化测试项目（在 SpecCore 项目中创建 .spectest 目录）')
+  .description('初始化测试工作区（在项目中创建 .spectest 目录；期次绑定用 spectest iteration create -n <期次>）')
   .option('-f, --force', '强制重新初始化')
-  .option('-i, --iteration <name>', '指定期次名称')
+  .option('-i, --iteration <name>', '（已弃用）初始化并绑定期次，请改用 iteration create')
   .option('--tools <tools>', '指定工具（逗号分隔，默认全部）: cursor | trae | trae-cn | windsurf | claude | codebuddy | qoder')
   .option('--update', '增量升级项目 Skill/命令文件（不重置配置，不重建目录）')
   .option('--register <specCoreDir>', '登记全局注册表（SpecCore 项目路径 → 本工作区，供 speccore done 交接定位）')
   .action(initCommand);
+
+// 2b. 期次创建/绑定（v0.7.1+，对齐 speccore iteration create）
+program
+  .command('iteration')
+  .description('期次管理（SpecCore 迭代由 speccore iteration create 创建，本命令管理测试侧期次锚点）')
+  .command('create')
+  .description('创建/绑定期次（.spectest/iterations/{期次}/ 锚点 + currentIteration 绑定）')
+  .option('-n, --name <name>', '期次名称（如 Q1）')
+  .action(iterationCreateCommand);
 
 // 3. 测试计划
 program

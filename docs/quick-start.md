@@ -27,10 +27,11 @@ npm update -g spectest-cli
 
 ```bash
 cd 你的项目
-spectest init --iteration Q1
+spectest init
+spectest iteration create -n Q1
 ```
 
-`init` 会在项目里创建 `.spectest/` 测试领地（配置、环境、报告目录等），并把 Q1 记为期次。如果项目里已有 `.speccore/local/context.json`，不传 `--iteration` 也会自动识别当前期次。
+`init` 会在项目里创建 `.spectest/` 测试领地（配置、环境、报告目录等）。`iteration create` 会把 Q1 记为期次（对齐 speccore：SpecCore 迭代由 `speccore iteration create` 创建，本命令只建测试侧锚点并绑定）。如果项目里已有 `.speccore/local/context.json`，init 会自动识别并提示当前期次。
 
 ## 第 2 步：生成测试用例（AI 接力）
 

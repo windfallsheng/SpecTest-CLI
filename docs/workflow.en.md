@@ -45,7 +45,8 @@ Inside a SpecCore project root, carve out a dedicated test territory:
 
 ```bash
 cd your-project
-spectest init --iteration Q1        # Q1 = iteration name, matching the SpecCore iteration
+spectest init                      # set up the test territory
+spectest iteration create -n Q1     # bind iteration Q1 (aligned with speccore iteration create)
 ```
 
 init creates the `.spectest/` skeleton: `local/` (local state), `tests/{iteration}/`, `reports/` (reports), `templates/` (templates).
@@ -366,7 +367,8 @@ Iteration Q1 with a booking feature (booking-service backend + h5-mobile fronten
 
 ```bash
 # 1. Set up territory
-spectest init --iteration Q1
+spectest init
+spectest iteration create -n Q1
 
 # 2. Grow cases (AI relay: scans all platforms, prints the relay list)
 spectest gen --iteration Q1

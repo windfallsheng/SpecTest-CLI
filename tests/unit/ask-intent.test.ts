@@ -141,11 +141,11 @@ describe('置信度分层（high ≥70 / medium 45~69 / low <45）', () => {
 // ============================================================
 
 describe('词典完整性', () => {
-  it('覆盖 25 个意图，id 唯一且示例以 spectest 开头', () => {
+  it('覆盖 26 个意图，id 唯一且示例以 spectest 开头', () => {
     const mappings = getAllTestMappings();
-    expect(mappings).toHaveLength(25);
+    expect(mappings).toHaveLength(26);
     const ids = mappings.map((m) => m.id);
-    expect(new Set(ids).size).toBe(25);
+    expect(new Set(ids).size).toBe(26);
     for (const m of mappings) {
       expect(m.example.startsWith('spectest ')).toBe(true);
       expect(m.triggers.length).toBeGreaterThan(0);
@@ -238,7 +238,7 @@ describe('showAllIntents（ask --list）', () => {
     logSpy.mockRestore();
   });
 
-  it('按六组分类展示全部 24 个意图', () => {
+  it('按六组分类展示全部 25 个意图', () => {
     showAllIntents();
     const out = logSpy.mock.calls.map((c) => c.join(' ')).join('\n');
     for (const group of ['⚙️ 生成面', '▶️ 执行面', '🚧 门禁面', '📊 度量面', '🐛 缺陷面', '🛠️ 配置与状态']) {
@@ -248,6 +248,7 @@ describe('showAllIntents（ask --list）', () => {
       'bug-close': 'bug close', 'bug-list': 'bug list',
       'config-set': 'config set', 'config-get': 'config',
       'full-run': 'gen',
+      'iteration-create': 'iteration create',
     };
     for (const m of getAllTestMappings()) {
       expect(out).toContain(`spectest ${cliName[m.id] || m.id}`);

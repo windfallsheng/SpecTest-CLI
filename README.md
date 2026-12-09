@@ -32,8 +32,9 @@ SpecTest 是 Spec\* 生态的**测试底座**。它以 SpecCore 产出的一份�
 # ① 首次安装与初始化（可指定多个 AI 工具）
 npm install -g spectest-cli                      # 全局安装 CLI（命令名是 spectest）
 cd 你的项目
-spectest init --iteration Q1                     # 初始化测试底座（默认部署全部工具的命令/Skill 文件）
-spectest init --iteration Q1 --tools cursor,trae # 只生成指定工具的命令/Skill（逗号分隔）
+spectest init                                  # 初始化测试工作区（默认部署全部工具的命令/Skill 文件）
+spectest iteration create -n Q1                # 创建/绑定期次（对齐 speccore iteration create）
+spectest init --tools cursor,trae              # 只生成指定工具的命令/Skill（逗号分隔）
 # 可选工具: cursor | trae | trae-cn | windsurf | claude | codebuddy | qoder
 
 # ② 后续升级（CLI 本体 + 项目命令文件，同样可指定多工具）
@@ -105,7 +106,8 @@ SpecTest 的分工纪律：**确定性的事 CLI 做，创造性的事 AI 做**�
 | 命令 | 作用 | 一句话示例 |
 |:---|:---|:---|
 | `ask` | 说人话智能入口 | `spectest ask "跑一下测试"` |
-| `init` | 初始化测试项目 | `spectest init --iteration Q1`（`--register <SpecCore 目录>` 登记全局注册表） |
+| `init` | 初始化测试工作区 | `spectest init`（`--register <SpecCore 目录>` 登记全局注册表） |
+| `iteration create` | 创建/绑定期次 | `spectest iteration create -n Q1`（对齐 `speccore iteration create`） |
 | `plan` | 生成测试计划 | `spectest plan -i Q1 --goal "订单导出"` |
 | `gen` | 从 AC 生成用例 | `spectest gen -i Q1 --type unit`（交接线：`gen --handoff TEST_HANDOFF.md`，跨目录加 `--project-dir <工作区>`；源码结合：接力自动带 TECH.md + code_path 提示，`--code-dir <目录>` 白盒扫描分支/异常/非常规线索） |
 | `api` | 从 API 契约生成接口测试 | `spectest api -i Q1` |

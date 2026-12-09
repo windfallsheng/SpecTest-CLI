@@ -44,7 +44,8 @@ init ────────→ gen（AI 接力） ────→ run -i Q1 �
 
 ```bash
 cd 你的项目目录
-spectest init --iteration Q1        # Q1 = 期次名，与 SpecCore 迭代对应
+spectest init                      # 建测试领地
+spectest iteration create -n Q1     # 绑定期次 Q1（对齐 speccore iteration create）
 ```
 
 init 会创建 `.spectest/` 目录骨架：`local/`（本地状态）、`tests/{期次}/`、`reports/`（报告）、`templates/`（模板）。
@@ -365,7 +366,8 @@ spectest export -i Q1 -f yaml           # 机读格式（json 同）
 
 ```bash
 # ① 建领地
-spectest init --iteration Q1
+spectest init
+spectest iteration create -n Q1
 
 # ② 生案例（AI 接力：扫全部端，打印接力清单）
 spectest gen --iteration Q1
