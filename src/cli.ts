@@ -138,6 +138,7 @@ program
   .description('执行测试流水线：静态验证 → 契约执行 → 宿主框架；缺省期次 = 全量回归（跨期次）')
   .option('-i, --iteration <name>', '指定期次名称（缺省 = 全量回归，逐期推进三层链）')
   .option('-s, --suite <id>', '按套件执行')
+  .option('-u, --unit <name>', '单元过滤（slug 或单元名）：静态验证/契约/框架/报告全链收窄')
   .option('--pipeline', '显式声明流水线模式（默认即流水线，兼容保留）')
   .option('--interactive', '流水线人机交互模式（覆盖 config，每层确认）')
   .option('--env <name>', '契约执行环境（默认 test；逗号分隔 = 环境矩阵，如 sit,uat）')
@@ -147,6 +148,10 @@ program
   .option('--retry <n>', '契约层失败重试次数（默认 0）')
   .option('--resume', '断点续跑：跳过状态快照中已完成的层（步骤隔离协议）')
   .option('--args <extra...>', '附加参数透传宿主框架')
+  .option('--case-file <path>', '外部案例文件直跑：单用例 YAML / cases 列表（校验 + 项目内 ID 全局查重后只跑契约层，报告单独成节）')
+  .option('-p, --platform <name>', '外部案例挂载端（缺省从用例 ID 提取）')
+  .option('--smoke', '冒烟模式：契约层收窄 P0 高优先级快跑，宿主框架层跳过')
+  .option('--ai', 'AI 视觉验证开关：报告附验证剧本 AI_PLAYBOOK.md，执行结论写入 AI_RESULT.md 后重跑即并入')
   .action(runCommand);
 
 // 8. 契约执行

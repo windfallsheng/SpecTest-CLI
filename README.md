@@ -110,7 +110,7 @@ SpecTest 的分工纪律：**确定性的事 CLI 做，创造性的事 AI 做**�
 | `gen` | 从 AC 生成用例 | `spectest gen -i Q1 --type unit`（交接线：`gen --handoff TEST_HANDOFF.md`，跨目录加 `--project-dir <工作区>`） |
 | `api` | 从 API 契约生成接口测试 | `spectest api -i Q1` |
 | `gap` | 检测覆盖缺口 | `spectest gap -i Q1` |
-| `run` | 执行测试流水线 | `spectest run`（无参 = 全量回归；契约层部署就绪探测，`--strict-deploy` 严格模式；每轮自动落盘三级报告 SUMMARY/模块级/CASES） |
+| `run` | 执行测试流水线 | `spectest run`（无参 = 全量回归；`--unit` 模块级过滤全链收窄；`--smoke` 冒烟 P0 快跑；`--ai` AI 视觉验证剧本；`--case-file` 外部案例文件直跑；每轮自动落盘三级报告 SUMMARY/模块级/CASES，md + html 双格式） |
 | `regress` | 变更后圈定回归范围 | `spectest regress --task Task-001` |
 | `impact` | 分析变更影响 | `spectest impact --task Task-001` |
 | `bug` | 记录/关闭/查看缺陷 | `spectest bug --case-id TS-xxx-AC-001 --title "金额精度丢失"` |
@@ -178,7 +178,7 @@ SpecProt（产品底座）        SpecCore（开发底座）        SpecTest（�
 执行 `npm update -g spectest-cli` 升级到最新版，`spectest --version` 确认。`init` 时 CLI 会自动检测 npm 上的新版本并提示升级命令（24h 缓存，网络失败静默跳过）。
 
 **Q：需要指定 AI 工具吗？**
-可选。`spectest init` 默认部署 17 个 `test-*` Skill 到 `.agents/skills/`（Qoder 等 IDE 自动读取）+ 5 个 `/test-*` 命令到全部工具目录。只想装部分工具：`spectest init --tools cursor,trae,qoder`（逗号分隔，默认全部：cursor | trae | trae-cn | windsurf | claude | codebuddy | qoder）。已初始化项目增量刷新：`spectest init --update --tools <工具>`（不重置配置）。
+可选。`spectest init` 默认部署 18 个 `test-*` Skill 到 `.agents/skills/`（Qoder 等 IDE 自动读取），其中 `test-execute` 为执行编排入口：输入三选一（案例文件/用户描述/迭代某模块）+ 测试方式多选（常规/冒烟/AI 视觉）+ 报告必然有（md+html）+ 5 个 `/test-*` 命令到全部工具目录。只想装部分工具：`spectest init --tools cursor,trae,qoder`（逗号分隔，默认全部：cursor | trae | trae-cn | windsurf | claude | codebuddy | qoder）。已初始化项目增量刷新：`spectest init --update --tools <工具>`（不重置配置）。
 
 **Q：我不会写代码，能用吗？**
 能。安装后一条 `spectest ask` 说人话即可；用例由 AI 生成，你负责审和跑。

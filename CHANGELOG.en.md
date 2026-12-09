@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.6.0 (2026-12-09)
+
+- `run` module-level filtering end-to-end (`--unit`): static verify / contract execution / host framework / reports all narrow to one unit (slug or unit name); the report focuses on that module
+- Three-level reports get HTML dual format: every round also writes HTML files one-to-one with the md (`index.html` aggregate nav + `SUMMARY.html` + `modules/*.html` + `CASES.html`, inline styles, zero external deps)
+- Test-mode switches (`--smoke` / `--ai`): `--smoke` smoke mode (contract layer narrowed to P0 high-priority fast pass, host framework layer skipped, report tagged smoke); `--ai` AI visual verification (report carries `AI_PLAYBOOK.md` natural-language script; the host AI executes it in a browser and writes conclusions into `AI_RESULT.md` in the same dir — rerunning report generation merges it into the AI section)
+- External case file direct run (`--case-file`): user-provided case files (single-case YAML / `cases:` list / YAML array) pass zod validation + project-wide ID uniqueness check and then run the contract layer only; read-only direct run — no matrix writes, no pollution of project facts; the report gets a dedicated section (SUMMARY external section + `modules/{platform}-external.md/html` module report + merged into CASES.md); `--platform` explicitly mounts the platform, otherwise extracted from the case ID (matrix combination disambiguation when the platform name contains hyphens)
+- New skill `test-execute` (18th thin orchestration skill): input three-choose-one (user case file / user description / one iteration module) + composable multi-select test modes (regular / smoke / AI visual) + reports guaranteed (md + html); the ask engine now also understands "run smoke", "AI visual verification", "run tests with case file xxx", "run tests for module xxx"
+
+- New 8 tests — loadExternalCases 6 cases (single-case parse / cases list / project-ID collision rejected / in-file duplicate rejected / missing testData rejected / --platform override) + external case report 2 cases (SUMMARY external section + external module report md/html written / CASES.md merged); full suite 222 passed + 2 conditional skips
+
 ## 0.5.2 (2026-12-09)
 
 - Every test round gets a report (run auto-writes a three-level report when the pipeline ends, success or failure): `reports/{iteration}/RUN-{runId}/SUMMARY.md` overall report (three-layer pipeline verdict + overall stats + per-module summary table with module report links); `modules/{platform}-{unit}.md` module-level report (module stats card on top + case details below); `CASES.md` one-to-one global detail (every case in the project on one line: ID/module/name/AC/status); the runId ties run records to report dirs; the `report` command remains for manual regeneration

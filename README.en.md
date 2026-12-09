@@ -99,7 +99,7 @@ The division of labor: **deterministic things are done by the CLI, creative thin
 | `gen` | Generate cases from ACs | `spectest gen -i Q1 --type unit` |
 | `api` | Generate API tests from contracts | `spectest api -i Q1` |
 | `gap` | Detect coverage gaps | `spectest gap -i Q1` |
-| `run` | Run the test pipeline | `spectest run` (no args = full regression; auto-writes three-level reports SUMMARY/module/CASES every round) |
+| `run` | Run the test pipeline | `spectest run` (no args = full regression; `--unit` module narrowing; `--smoke` P0 smoke fast pass; `--ai` AI visual script; `--case-file` external case file direct run; auto-writes three-level reports SUMMARY/module/CASES every round in md + html) |
 | `regress` | Scope the regression after a change | `spectest regress --task Task-001` |
 | `impact` | Analyze change impact | `spectest impact --task Task-001` |
 | `bug` | Record/close/list defects | `spectest bug --case-id TS-xxx-AC-001 --title "amount precision lost"` |

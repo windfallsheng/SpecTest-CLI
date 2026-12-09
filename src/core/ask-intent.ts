@@ -71,8 +71,8 @@ const TEST_COMMAND_MAPPINGS: TestCommandMapping[] = [
     id: 'run',
     intent: 'run',
     priority: 100,
-    triggers: ['跑测试', '执行测试', '运行测试', '跑一下测试', '跑一遍测试', '测试跑起来', '执行用例'],
-    patterns: ['跑(.+)?测试', '执行(.+)?测试', '运行(.+)?测试'],
+    triggers: ['跑测试', '执行测试', '运行测试', '跑一下测试', '跑一遍测试', '测试跑起来', '执行用例', '冒烟测试', '跑冒烟', '冒烟验证', 'AI 视觉验证', 'AI 验证'],
+    patterns: ['跑(.+)?测试', '执行(.+)?测试', '运行(.+)?测试', '冒烟(.+)?', 'AI(.+)?(视觉)?验证'],
     description: '执行测试流水线 — 静态验证 → 契约执行 → 宿主框架（三层链先轻后重）',
     example: 'spectest run -i Q1',
   },
@@ -394,6 +394,14 @@ function extractTestParams(input: string): Record<string, string> {
   // 功能单元（gen 上下文：「单元 yudingguanli」）
   const unitMatch = input.match(/单元[：:\s]*([^\s,，]+)/) || input.match(/(?:-u|--unit)[=\s]+(\S+)/);
   if (unitMatch) params.unit = unitMatch[1];
+
+  // v0.6.0+: 测试方式开关（run 上下文：冒烟 / AI 视觉验证）
+  if (input.includes('冒烟')) params.smoke = 'true';
+  if (input.includes('AI 视觉') || input.includes('AI视觉') || input.includes('AI 验证') || input.includes('AI验证')) params.ai = 'true';
+
+  // v0.6.0+: 外部案例文件（run --case-file 上下文：「用案例文件 /tmp/xx.yaml 跑测试」）
+  const caseFileMatch = input.match(/案例文件[：:\s]+([^\s,，]+)/) || input.match(/--case-file[=\s]+(\S+)/);
+  if (caseFileMatch) params.caseFile = caseFileMatch[1];
 
   return params;
 }

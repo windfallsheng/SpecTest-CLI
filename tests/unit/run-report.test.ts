@@ -143,3 +143,50 @@ describe('generateRunReport 三级报告（每轮必有报告）', () => {
     expect(text).toContain('| 层 3 宿主框架 | 未执行 |');
   });
 });
+
+describe('generateRunReport 外部案例直跑节（v0.6.0+ --case-file）', () => {
+  it('SUMMARY 含外部案例节 + 落盘 modules/{端}-external.md/html', () => {
+    const facts = buildFacts({
+      externalCases: {
+        platform: 'h5-mobile',
+        unit: 'booking',
+        caseIds: ['TS-h5-mobile-booking-unit-AC-900', 'TS-h5-mobile-booking-unit-AC-901'],
+        failures: [{ caseId: 'TS-h5-mobile-booking-unit-AC-901', reason: '状态码 500 ≠ 200' }],
+      },
+    });
+    const out = generateRunReport(root, facts);
+
+    expect(out.moduleCount).toBe(1);
+    const summary = fs.readFileSync(out.summaryPath, 'utf-8');
+    expect(summary).toContain('## 外部案例直跑（--case-file）');
+    expect(summary).toContain('TS-h5-mobile-booking-unit-AC-900');
+    expect(summary).toContain('❌ 失败');
+
+    const extMd = path.join(out.dir, 'modules', 'h5-mobile-external.md');
+    expect(fs.existsSync(extMd)).toBe(true);
+    const content = fs.readFileSync(extMd, 'utf-8');
+    expect(content).toContain('## 模块统计');
+    expect(content).toContain('## 用例明细');
+    expect(content).toContain('状态码 500');
+
+    const extHtml = path.join(out.dir, 'modules', 'h5-mobile-external.html');
+    expect(fs.existsSync(extHtml)).toBe(true);
+    expect(fs.readFileSync(extHtml, 'utf-8')).toContain('外部案例直跑');
+  });
+
+  it('CASES.md 并入外部用例行（一一对应）', () => {
+    const facts = buildFacts({
+      externalCases: {
+        platform: 'h5-mobile',
+        unit: 'booking',
+        caseIds: ['TS-h5-mobile-booking-unit-AC-900'],
+        failures: [],
+      },
+    });
+    const out = generateRunReport(root, facts);
+    const cases = fs.readFileSync(out.casesPath, 'utf-8');
+    expect(cases).toContain('TS-h5-mobile-booking-unit-AC-900');
+    expect(cases).toContain('外部直跑');
+    expect(cases).toContain('✅ 通过');
+  });
+});

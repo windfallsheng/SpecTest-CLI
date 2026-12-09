@@ -25,6 +25,8 @@ export interface ContractRunOptions {
   platform?: string;
   /** 只跑指定套件 */
   suiteId?: string;
+  /** 单元过滤（slug 或单元名） */
+  unit?: string;
   /** 优先级过滤（high = P0，与 gate 的 P0 定义一致） */
   priority?: 'high' | 'medium' | 'low';
   /** 用例级过滤（幂等 caseId，逗号分隔的多个） */
@@ -33,6 +35,8 @@ export interface ContractRunOptions {
   retry?: number;
   /** v0.5.1+: 部署就绪严格模式——baseUrl 不可达直接判失败（默认 false = 报缺跳过，不误报用例失败） */
   strictDeploy?: boolean;
+  /** v0.6.0+: 外部案例直跑（--case-file 解析产物）——跳过矩阵收集，不进项目事实源 */
+  externalCases?: ExecutableCase[];
 }
 
 export interface ContractRunResult {
@@ -49,7 +53,7 @@ export interface ContractRunResult {
   retried: number;
 }
 
-interface ExecutableCase {
+export interface ExecutableCase {
   caseId: string;
   suiteId: string;
   platform: string;
@@ -68,7 +72,7 @@ interface ExecutableCase {
  * 执行契约测试（真实 HTTP 请求）
  */
 export async function runContractTests(options: ContractRunOptions): Promise<ContractRunResult> {
-  const { projectRoot, iteration, env, platform, suiteId, priority } = options;
+  const { projectRoot, iteration, env, platform, suiteId, unit, priority } = options;
 
   const environment = loadEnvironment(projectRoot, env);
   const result: ContractRunResult = {
@@ -108,9 +112,12 @@ export async function runContractTests(options: ContractRunOptions): Promise<Con
   }
 
   // 收集可执行契约用例（api 契约面，testData 携带请求信息；priority/caseIds 过滤在此层收窄）
-  const cases = collectExecutableCases(projectRoot, iteration, {
-    platform, suiteId, priority, caseIds: options.caseIds,
-  });
+  // v0.6.0+: 外部案例直跑分支——跳过矩阵收集，直接执行外部用例
+  const cases = options.externalCases !== undefined
+    ? options.externalCases
+    : collectExecutableCases(projectRoot, iteration, {
+      platform, suiteId, unit, priority, caseIds: options.caseIds,
+    });
   result.total = cases.length;
 
   const maxAttempts = Math.max(1, 1 + (options.retry ?? 0));
@@ -132,11 +139,13 @@ export async function runContractTests(options: ContractRunOptions): Promise<Con
       result.failed++;
       result.failures.push({ caseId: tc.caseId, reason: outcome.reason });
     }
-    // 结果归一回填矩阵（矩阵是唯一事实）
-    updateCaseResult(
-      projectRoot, iteration, tc.platform, tc.unitSlug, tc.caseId,
-      outcome.passed ? 'passed' : 'failed', outcome.reason
-    );
+    // 结果归一回填矩阵（矩阵是唯一事实；外部用例直跑不污染项目矩阵）
+    if (options.externalCases === undefined) {
+      updateCaseResult(
+        projectRoot, iteration, tc.platform, tc.unitSlug, tc.caseId,
+        outcome.passed ? 'passed' : 'failed', outcome.reason
+      );
+    }
   }
 
   return result;
@@ -146,6 +155,8 @@ export async function runContractTests(options: ContractRunOptions): Promise<Con
 interface CollectFilter {
   platform?: string;
   suiteId?: string;
+  /** 单元过滤（slug 或单元名） */
+  unit?: string;
   /** high = P0（与 gate 的 P0 定义一致） */
   priority?: 'high' | 'medium' | 'low';
   /** 幂等 caseId 白名单 */
@@ -156,12 +167,13 @@ interface CollectFilter {
 function collectExecutableCases(
   projectRoot: string, iteration: string, filter: CollectFilter = {}
 ): ExecutableCase[] {
-  const { platform, suiteId, priority, caseIds } = filter;
+  const { platform, suiteId, unit, priority, caseIds } = filter;
   const matrices = loadAllMatrices(projectRoot, iteration);
   const out: ExecutableCase[] = [];
 
   for (const m of matrices) {
     if (platform && m.platform !== platform) continue;
+    if (unit && m.unitSlug !== unit && m.unit !== unit) continue;
     if (m.unitSlug !== 'api-contract') continue; // 契约面专属（套件过滤在 suites 目录循环内）
 
     const suitesDir = getUnitSuitesDir(projectRoot, m.platform, m.unitSlug, iteration);

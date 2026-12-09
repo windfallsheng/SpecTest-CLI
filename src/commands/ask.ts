@@ -163,7 +163,7 @@ function showNoMatch(input: string): void {
   console.log('  - "初始化测试项目"');
   console.log('  - "生成测试用例" / "生成接口测试"');
   console.log('  - "按交接清单生成用例" / "生成用例并跑完门禁"');
-  console.log('  - "跑一下测试" / "跑契约" / "跑回归"');
+  console.log('  - "跑一下测试" / "跑冒烟" / "AI 视觉验证" / "用案例文件 xxx.yaml 跑测试" / "跑契约" / "跑回归"');
   console.log('  - "质量门禁" / "看看测试状态"');
   console.log('  - "记录缺陷 --case-id TS-xxx-AC-001 标题 xxx"');
 }
@@ -176,6 +176,8 @@ function showUsage(): void {
   console.log('  spectest ask "按交接清单 Iteration-Q1/TEST_HANDOFF.md 生成用例"');
   console.log('  spectest ask "生成用例并跑完门禁"     # 一句话跑完全程：生成 → 执行 → 门禁');
   console.log('  spectest ask "跑一下测试"');
+  console.log('  spectest ask "对模块 booking 跑冒烟测试 + AI 视觉验证"');
+  console.log('  spectest ask "用案例文件 /tmp/cases.yaml 跑测试"');
   console.log('  spectest ask "质量门禁能不能放行"');
   console.log('  spectest ask "记录缺陷 --case-id TS-xxx-AC-001 标题 金额精度丢失"');
   console.log('  spectest ask "关闭缺陷 BUG-1720000000000"');
@@ -218,7 +220,15 @@ async function executeIntent(id: string, p: Record<string, any>): Promise<void> 
     }
     case 'run': {
       const { runCommand } = await import('./run.js');
-      await runCommand({ iteration: p.iteration, suite: p.suite });
+      await runCommand({
+        iteration: p.iteration,
+        suite: p.suite,
+        unit: p.unit,
+        platform: p.platform,
+        caseFile: p.caseFile,
+        smoke: p.smoke === 'true',
+        ai: p.ai === 'true',
+      });
       break;
     }
     case 'verify': {
@@ -331,7 +341,7 @@ function buildCliArgs(id: string, p: Record<string, any>): string {
     case 'full-run': flag('-i', p.iteration); flag('-p', p.platform); flag('-u', p.unit); flag('-t', p.type); flag('--spec-dir', p.specDir); flag('--handoff', p.handoff); break;
     case 'api': flag('-i', p.iteration); flag('-p', p.platform); break;
     case 'gap': flag('-i', p.iteration); break;
-    case 'run': flag('-i', p.iteration); flag('--suite', p.suite); break;
+    case 'run': flag('-i', p.iteration); flag('-u', p.unit); flag('-p', p.platform); flag('--suite', p.suite); flag('--case-file', p.caseFile); if (p.smoke === 'true') parts.push('--smoke'); if (p.ai === 'true') parts.push('--ai'); break;
     case 'verify': flag('-i', p.iteration); flag('-p', p.platform); break;
     case 'contract-run': flag('-i', p.iteration); flag('--env', p.env); break;
     case 'regress': flag('-i', p.iteration); flag('--task', p.task); break;

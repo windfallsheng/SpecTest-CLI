@@ -4,7 +4,8 @@ import { logger } from '../utils/logger.js';
 import { ensureProjectRoot, updateContext } from '../core/context.js';
 import { runFrameworkTests } from '../core/framework-run.js';
 import { runStaticVerify } from '../core/static-verify.js';
-import { runContractMatrix } from '../core/contract-runner.js';
+import { runContractMatrix, type ExecutableCase } from '../core/contract-runner.js';
+import { loadExternalCases } from '../core/external-cases.js';
 import { generateRunReport, type RunReportFacts } from '../core/run-report.js';
 import { loadConfig } from '../core/config.js';
 import { loadAllMatrices, getIterationDir, getGlobalCasesRoot } from '../core/trace-matrix.js';
@@ -14,6 +15,8 @@ import { TestRunSchema, type TestRun } from '../core/schemas/test-suite.schema.j
 export interface RunOptions {
   iteration?: string;
   suite?: string;
+  /** 单元过滤（slug 或单元名）：静态验证/契约/框架/报告全链收窄 */
+  unit?: string;
   /** 兼容保留：run 默认即流水线（三层链），显式声明无行为差异 */
   pipeline?: boolean;
   /** 契约执行环境（--pipeline 时生效，缺省取 config.pipeline.defaultEnv；逗号分隔 = 环境矩阵） */
@@ -30,6 +33,14 @@ export interface RunOptions {
   interactive?: boolean;
   /** 附加参数透传宿主框架 */
   extraArgs?: string[];
+  /** v0.6.0+: 冒烟模式（--smoke）：契约层收窄 P0 快跑、宿主框架层跳过 */
+  smoke?: boolean;
+  /** v0.6.0+: AI 视觉验证开关（--ai）：报告附验证剧本 AI_PLAYBOOK.md，AI_RESULT.md 回流并入 */
+  ai?: boolean;
+  /** v0.6.0+: 外部案例文件直跑（--case-file）：校验 + ID 查重后只跑契约层，报告单独成节 */
+  caseFile?: string;
+  /** 外部案例挂载端（--platform，缺省从用例 ID 提取 TS-{端}-...） */
+  platform?: string;
   /** 断点续跑（步骤隔离协议）：跳过状态快照中已完成的层 */
   resume?: boolean;
 }
@@ -109,6 +120,8 @@ async function runPipeline(
   let staticVerify: { passed: boolean; errorCount: number; warningCount: number } | null = null;
   let contractEntries: Awaited<ReturnType<typeof runContractMatrix>> = [];
   let frameworkResult: { framework: string | null; total: number; passed: number; failed: number; skipped: number } | null = null;
+  let externalCases: ExecutableCase[] | undefined;
+  let externalFact: { platform: string; unit: string; caseIds: string[]; failures: { caseId: string; reason: string }[] } | null = null;
   const finishWithReport = (status: 'done' | 'failed'): 'done' | 'failed' => {
     const facts: RunReportFacts = {
       iteration,
@@ -120,6 +133,10 @@ async function runPipeline(
         env: e.env, total: e.result.total, passed: e.result.passed, failed: e.result.failed, skippedReasons: e.result.skippedReasons,
       })),
       framework: frameworkResult,
+      units: options.unit ? [options.unit] : undefined,
+      smoke: options.smoke,
+      ai: options.ai,
+      externalCases: externalFact,
       pipelineStatus: status,
     };
     try {
@@ -157,14 +174,17 @@ async function runPipeline(
   const pauseAtCheckpoint = (): boolean => allowPause && !interactive && !process.stdin.isTTY;
 
   // 层 1：静态验证（零成本，先拦）
-  if (doneSteps.has(1)) {
+  // v0.6.0+: 外部案例直跑模式——外部文件不参与项目静态检查
+  if (options.caseFile) {
+    logger.info('📄 外部案例直跑（--case-file）：跳过 层 1/3 静态验证');
+  } else if (doneSteps.has(1)) {
     logger.info('⏭️  层 1/3 静态验证：快照显示已完成，跳过');
   } else {
     if (interactive && !(await askConfirm('执行 层 1/3 静态验证？'))) {
       logger.warn('用户终止流水线。');
       return finishWithReport('failed');
     }
-    const verify = runStaticVerify(projectRoot, iteration);
+    const verify = runStaticVerify(projectRoot, iteration, { unit: options.unit });
     staticVerify = { passed: verify.passed, errorCount: verify.errorCount, warningCount: verify.warningCount };
     console.log('┌─ 层 1/3 静态验证 ─────────────────────────┐');
     console.log(`│  ${verify.passed ? '✅ 通过' : '❌ 未通过'}（${verify.errorCount} error / ${verify.warningCount} warning）`.padEnd(42) + '│');
@@ -191,6 +211,14 @@ async function runPipeline(
   } else if (interactive && !(await askConfirm('执行 层 2/3 契约执行？'))) {
     logger.warn('用户跳过契约层。');
   } else {
+    // v0.6.0+: 外部案例直跑——校验 + ID 查重后作为临时用例进入契约层
+    if (options.caseFile) {
+      const ext = loadExternalCases(projectRoot, options.caseFile, options.platform, iteration);
+      externalCases = ext.cases;
+      externalFact = { platform: ext.platform, unit: ext.unit, caseIds: ext.cases.map((c) => c.caseId), failures: [] };
+      logger.info(`📄 外部案例直跑：${ext.cases.length} 条（挂载 ${ext.platform}/${ext.unit}）`);
+    }
+    if (options.smoke) logger.info('🚬 冒烟模式：契约层收窄 P0 高优先级快跑');
     runEnvs = (options.env || config.pipeline.defaultEnv).split(',').map((e) => e.trim()).filter(Boolean);
     const caseIds = options.case?.split(',').map((c) => c.trim()).filter(Boolean);
     const retry = options.retry !== undefined ? Math.max(0, parseInt(options.retry, 10) || 0) : 0;
@@ -198,11 +226,22 @@ async function runPipeline(
       projectRoot,
       iteration,
       envs: runEnvs,
-      priority: options.priority,
+      priority: options.smoke ? 'high' : options.priority,
       caseIds,
+      unit: options.unit,
       retry,
       strictDeploy: options.strictDeploy,
+      externalCases,
     });
+    // v0.6.0+: 外部用例失败明细反推（failures 中 caseId 命中外部列表 = 失败；其余 = 通过）
+    if (externalFact) {
+      const extIds = new Set(externalFact.caseIds);
+      for (const e of contractEntries) {
+        for (const f of e.result.failures) {
+          if (extIds.has(f.caseId)) externalFact.failures.push({ caseId: f.caseId, reason: f.reason });
+        }
+      }
+    }
     const executed = contractEntries.filter((e) => e.result.total > 0 || e.result.failures.length > 0);
     if (executed.length > 0) {
       console.log('┌─ 层 2/3 契约执行 ─────────────────────────┐');
@@ -241,6 +280,19 @@ async function runPipeline(
   }
 
   // 层 3：宿主框架
+  if (options.caseFile) {
+    logger.info('📄 外部案例直跑（--case-file）：跳过 层 3/3 宿主框架');
+    clearRunState(projectRoot);
+    emitStepDone(3);
+    const extFailed = externalFact ? externalFact.failures.length : 0;
+    return finishWithReport(extFailed === 0 ? 'done' : 'failed');
+  }
+  if (options.smoke) {
+    logger.info('🚬 冒烟模式：跳过 层 3/3 宿主框架（P0 快跑，层 2 通过即绿）');
+    clearRunState(projectRoot);
+    emitStepDone(3);
+    return finishWithReport('done');
+  }
   if (interactive && !(await askConfirm('执行 层 3/3 宿主框架测试？'))) {
     logger.warn('用户跳过宿主框架层。');
     console.log('');
@@ -252,6 +304,7 @@ async function runPipeline(
     projectRoot,
     iteration,
     suiteId: options.suite,
+    unit: options.unit,
     extraArgs: options.extraArgs,
   });
   displayFrameworkResult(framework);

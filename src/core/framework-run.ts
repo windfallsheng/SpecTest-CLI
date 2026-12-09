@@ -20,6 +20,8 @@ export interface FrameworkRunOptions {
   iteration: string;
   /** 只跑指定套件（过滤测试文件/用例） */
   suiteId?: string;
+  /** 单元过滤（slug 或单元名）：只回填该单元用例结果 */
+  unit?: string;
   /** 附加参数透传（如 --update） */
   extraArgs?: string[];
   /** 执行超时（毫秒） */
@@ -85,7 +87,7 @@ export function detectFramework(projectRoot: string): DetectedFramework | null {
  * 调度宿主框架执行，解析输出回填矩阵
  */
 export async function runFrameworkTests(options: FrameworkRunOptions): Promise<FrameworkRunResult> {
-  const { projectRoot, iteration, suiteId, extraArgs = [], timeoutMs = 120000 } = options;
+  const { projectRoot, iteration, suiteId, unit, extraArgs = [], timeoutMs = 120000 } = options;
 
   const framework = detectFramework(projectRoot);
   const result: FrameworkRunResult = {
@@ -117,6 +119,7 @@ export async function runFrameworkTests(options: FrameworkRunOptions): Promise<F
   const matrices = loadAllMatrices(projectRoot, iteration);
   const registered = new Map<string, { platform: string; unitSlug: string }>();
   for (const m of matrices) {
+    if (unit && m.unitSlug !== unit && m.unit !== unit) continue;
     if (suiteId) {
       // 套件过滤：只回填该套件的用例（套件 ID 前缀 = TS-{端}-{单元}-{类型}，用例 ID 以其为前缀）
       for (const c of m.cases) {
