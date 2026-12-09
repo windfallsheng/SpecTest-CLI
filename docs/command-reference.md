@@ -78,6 +78,8 @@ spectest gen --handoff ./Iteration-Q1/TEST_HANDOFF.md  # 消费 SpecCore 交接�
 
 三层链（静态验证 → 契约执行 → 宿主框架），先轻后重、失败即停。**无参 = 全量回归**（跨期次逐期推进）。
 
+契约层支持用例级 `dependsOn` 依赖编排（拓扑序执行，前置失败级联阻塞）与 `dbCheck` 数据库状态断言（执行后查询对比，v0.8.0+）。
+
 | 选项 | 说明 |
 |:---|:---|
 | `-i, --iteration <name>` | 指定期次（缺省 = 全量回归） |
@@ -109,6 +111,8 @@ spectest run -i Q1 --env sit,uat               # 环境矩阵：SIT/UAT 对比�
 ## contract-run — 契约执行（内置执行器）
 
 真实 HTTP 请求 + 状态码断言，唯一「自己真跑」的层。独立于三层链，可单层直调。
+
+testData 支持 `extract` 响应提取（`{{var}}` 占位回填）、`dependsOn` 依赖编排、`dbCheck` 数据库状态断言（三层通道：直连 / exec 命令 / AI 接力，v0.8.0+）。
 
 | 选项 | 说明 |
 |:---|:---|

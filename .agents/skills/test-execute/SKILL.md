@@ -28,6 +28,7 @@ disable-model-invocation: false
 - 冒烟：`--smoke`（契约层收窄 P0 高优先级快跑，宿主框架层跳过）
 - AI 视觉：`--ai`（报告附 AI_PLAYBOOK.md 验证剧本；宿主 AI 用浏览器执行后把结论写入同目录 AI_RESULT.md，重跑报告生成即并入）
 - 组合示例：`spectest run --unit booking --smoke --ai`（模块冒烟 + AI 视觉剧本）
+- v0.8.0+：用例可声明 `dependsOn`（前置用例 ID）与 `dbCheck`（执行后查库断言），`--case-file` 直跑同样支持
 
 ## 源码结合与覆盖率（v0.7.0+）
 

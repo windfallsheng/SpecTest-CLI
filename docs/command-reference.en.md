@@ -74,6 +74,8 @@ spectest gen -i Q1 --type api         # filter by type
 
 Three layers (static verify → contract run → host framework), light first, stop on failure. **No args = full regression** (every iteration, layer by layer).
 
+The contract layer supports per-case `dependsOn` dependency ordering (topological execution, cascade-blocked on upstream failure) and `dbCheck` database assertions (post-run query comparison, v0.8.0+).
+
 | Option | Notes |
 |:---|:---|
 | `-i, --iteration <name>` | Iteration (default: full regression) |
@@ -105,6 +107,8 @@ spectest run -i Q1 --env sit,uat               # env matrix: SIT/UAT comparison
 ## contract-run — contract execution (built-in executor)
 
 Real HTTP requests + status-code assertions — the only layer SpectTest runs itself. Callable standalone outside the three-layer chain.
+
+testData supports `extract` response extraction (`{{var}}` placeholder refill), `dependsOn` dependency ordering, and `dbCheck` database assertions (three channels: direct connect / exec command / AI relay, v0.8.0+).
 
 | Option | Notes |
 |:---|:---|

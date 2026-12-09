@@ -28,6 +28,7 @@ disable-model-invocation: false
 1. **静态验证层**：不动服务，验用例结构/矩阵一致性/AC 锚定——先跑，发现结构问题即止损
 2. **契约执行层**：SpecTest 唯一「真能自己跑」的层——按 API_CONTRACT + 环境配置发真实请求，状态码断言，结果回填矩阵
 3. **框架执行层**：调度面，把用例交给宿主 AI 驱动外部框架（playwright 等）执行，产出解析回填
+4. **契约层增强（v0.8.0+）**：testData 支持 `extract` 变量提取（`{{var}}` 占位）、`dependsOn` 用例级依赖编排（拓扑序 + 前置失败级联阻塞）、`dbCheck` 数据库状态断言（三层通道：直连 / exec 命令 / AI 接力）
 
 - `contract-run` 单跑契约层：`spectest contract-run -i <期次> -p <端> -e <环境>`
 - 环境缺失时提示先补 `.spectest/environments/{env}.yaml` 的 baseUrl
