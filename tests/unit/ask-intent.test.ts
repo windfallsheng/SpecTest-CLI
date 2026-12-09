@@ -141,11 +141,11 @@ describe('置信度分层（high ≥70 / medium 45~69 / low <45）', () => {
 // ============================================================
 
 describe('词典完整性', () => {
-  it('覆盖 24 个意图，id 唯一且示例以 spectest 开头', () => {
+  it('覆盖 25 个意图，id 唯一且示例以 spectest 开头', () => {
     const mappings = getAllTestMappings();
-    expect(mappings).toHaveLength(24);
+    expect(mappings).toHaveLength(25);
     const ids = mappings.map((m) => m.id);
-    expect(new Set(ids).size).toBe(24);
+    expect(new Set(ids).size).toBe(25);
     for (const m of mappings) {
       expect(m.example.startsWith('spectest ')).toBe(true);
       expect(m.triggers.length).toBeGreaterThan(0);

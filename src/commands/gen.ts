@@ -3,6 +3,7 @@ import { ensureProjectRoot, loadContext, updateContext } from '../core/context.j
 import { loadConfig, saveConfig } from '../core/config.js';
 import { prebuildSuites, type TestTypeName, type SkeletonOptions } from '../core/suite-skeleton.js';
 import { buildGenRelayPrompt, type HandoffRelayContext } from '../core/relay-prompt.js';
+import { scanCodeWhitebox } from '../core/code-scan.js';
 import { applyGeneratedCases } from '../core/suite-apply.js';
 import { readHandoffManifest, type ParsedHandoff } from '../core/handoff-reader.js';
 import { slugify } from '../core/spec-reader.js';
@@ -21,6 +22,8 @@ export interface GenOptions {
   handoff?: string;
   /** v0.5.1+: SpecTest 工作区目录（免 cd 执行：在 SpecCore 目录里也能一条命令带两路径） */
   projectDir?: string;
+  /** v0.7.0+（L2）：源码目录白盒扫描（分支/异常/非常规线索喂给接力 AI） */
+  codeDir?: string;
 }
 
 /**
@@ -207,7 +210,9 @@ export async function genCommand(options: GenOptions): Promise<void> {
       }
     : undefined;
 
-  const prompt = buildGenRelayPrompt(projectRoot, iteration, { ...result, prepared: toRelay }, relayCtx);
+  // v0.7.0+（L2）：--code-dir 白盒扫描（源码分支/异常/非常规线索喂给接力 AI）
+  const whitebox = options.codeDir ? scanCodeWhitebox(options.codeDir) : undefined;
+  const prompt = buildGenRelayPrompt(projectRoot, iteration, { ...result, prepared: toRelay }, relayCtx, whitebox);
   process.stdout.write(prompt + '\n');
   process.exitCode = 10;
 }

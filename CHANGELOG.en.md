@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.7.0 (2026-12-09)
+
+### New features (source-code-aware test generation, three levels)
+
+- **L1 tech spec handoff**: the gen relay prompt automatically carries the platform TECH.md full text (tech spec section) + source path hints (.speccore/PROJECT.yaml code_path auto-located, hinted only when the dir exists); the host AI reads the implementation to add unconventional scenarios
+- **L2 whitebox scan (`gen --code-dir <dir>`)**: line-level heuristic source scan (branch / exception / boundary constants / leftover markers / compat layer / feature flag / retry / concurrency lock — 8 categories); the structured whitebox list feeds the relay AI (cases tagged `whitebox`); skips node_modules/tests etc., capped at 15 per category to keep the prompt lean
+- **L3 coverage-driven case completion (`coverage` command, alias `cov`)**: detects the host framework (vitest/jest/pytest) → runs tests with coverage → parses istanbul json-summary / pytest coverage.json → gap filtering (line/branch < 80%) → writes COVERAGE.md + COVERAGE.html (reports/{iteration}/COV-{runId}/) → `[SPECTEST_PROMPT]` relays the AI to write host-framework tests for uncovered branches; honestly reports missing host framework / coverage deps
+- The ask engine now understands "coverage", "uncovered branches", "generate cases with source code"; intent library grows to 25
+
+### Tests
+
+- New 14 cases — relay-prompt source-aware 5 (TECH.md into prompt / missing TECH.md doesn't break / PROJECT.yaml code_path hint / missing code_path no hint / external channel null) + code-scan whitebox 4 (category extraction / location info / missing dir / empty dir) + coverage 5 (istanbul parse / pytest parse / gap filtering / md+html report written / no-gap wording); full suite 236 passed + 2 conditional skips
+
 ## 0.6.0 (2026-12-09)
 
 - `run` module-level filtering end-to-end (`--unit`): static verify / contract execution / host framework / reports all narrow to one unit (slug or unit name); the report focuses on that module

@@ -1,5 +1,18 @@
 # 更新日志
 
+## 0.7.0（2026-12-09）
+
+### 新功能（源码结合测试生成三级落地）
+
+- **L1 技术规格接棒**：gen 接力 prompt 自动携带端级 TECH.md 全文（技术规格节）+ 源码路径提示（.speccore/PROJECT.yaml code_path 自动定位，目录存在才提示），宿主 AI 读实现补非常规场景
+- **L2 白盒扫描（`gen --code-dir <目录>`）**：行级启发式扫描源码（分支/异常/边界常量/遗留标记/兼容层/特性开关/重试/并发锁 8 类），结构化白盒清单喂给接力 AI（tags 加 `whitebox`）；跳 node_modules/tests 等目录，每类限 15 条防 prompt 膨胀
+- **L3 覆盖率驱动补用例（`coverage` 命令，别名 `cov`）**：探测宿主框架（vitest/jest/pytest）→ 测试带覆盖率执行 → 解析 istanbul json-summary / pytest coverage.json → 缺口过滤（行/分支 < 80%）→ COVERAGE.md + COVERAGE.html 落盘（reports/{期次}/COV-{runId}/）→ `[SPECTEST_PROMPT]` AI 接力为未覆盖分支写宿主框架测试；无宿主框架/缺覆盖率依赖如实报缺
+- ask 引擎识别「覆盖率」「未覆盖分支」「结合源码生成用例」；意图库扩至 25 个
+
+### 测试
+
+- 新增 14 例——relay-prompt 源码结合 5 例（TECH.md 进 prompt/缺 TECH.md 不中断/PROJECT.yaml code_path 提示/缺 code_path 不输出/外部通道 null）+ code-scan 白盒扫描 4 例（分类提取/位置信息/目录不存在/空目录）+ coverage 5 例（istanbul 解析/pytest 解析/缺口过滤/报告双格式落盘/无缺口文案），全量 236 通过 + 2 条件跳过
+
 ## 0.6.0（2026-12-09）
 
 ### 新功能

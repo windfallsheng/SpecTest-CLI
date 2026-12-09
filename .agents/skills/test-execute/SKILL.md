@@ -19,7 +19,7 @@ disable-model-invocation: false
 ## 输入三选一
 
 1. **案例文件**：`spectest run --case-file <path>`（zod 校验 + 项目内 ID 全局查重后只跑契约层，报告单独成节 modules/{端}-external.md）
-2. **用户描述**：`spectest gen` 从描述生成用例骨架 → AI 回填 → `gen --apply` 回写 → 再 `run` 执行
+2. **用户描述**：`spectest gen` 从描述生成用例骨架 → AI 回填 → `gen --apply` 回写 → 再 `run` 执行（可加 `--code-dir <源码目录>` 白盒扫描喂给接力 AI）
 3. **指定模块**：`spectest run --unit <slug|单元名>`（静态验证/契约/框架/报告全链收窄）
 
 ## 测试方式多选（可组合）
@@ -28,6 +28,12 @@ disable-model-invocation: false
 - 冒烟：`--smoke`（契约层收窄 P0 高优先级快跑，宿主框架层跳过）
 - AI 视觉：`--ai`（报告附 AI_PLAYBOOK.md 验证剧本；宿主 AI 用浏览器执行后把结论写入同目录 AI_RESULT.md，重跑报告生成即并入）
 - 组合示例：`spectest run --unit booking --smoke --ai`（模块冒烟 + AI 视觉剧本）
+
+## 源码结合与覆盖率（v0.7.0+）
+
+- 源码路径提示：gen 接力 prompt 自动带端级 TECH.md 全文 + .speccore/PROJECT.yaml code_path 提示（宿主 AI 读实现补非常规场景）
+- 白盒扫描：`spectest gen --code-dir <目录>` 提取分支/异常/边界/兼容/开关/重试/并发锁线索，针对性用例 tags 加 `whitebox`
+- 覆盖率闭环：`spectest coverage -i <期次>` 宿主框架测试带覆盖率 → 未覆盖分支清单（COVERAGE.md/html）→ `[SPECTEST_PROMPT]` AI 接力补测
 
 ## 报告必然有（md + html）
 

@@ -96,9 +96,10 @@ The division of labor: **deterministic things are done by the CLI, creative thin
 | `ask` | Plain-language smart entry | `spectest ask "run the tests"` |
 | `init` | Initialize the test workspace | `spectest init --iteration Q1` |
 | `plan` | Generate a test plan | `spectest plan -i Q1 --goal "order export"` |
-| `gen` | Generate cases from ACs | `spectest gen -i Q1 --type unit` |
+| `gen` | Generate cases from ACs | `spectest gen -i Q1 --type unit` (source-aware: relay auto-carries TECH.md + code_path hints; `--code-dir <dir>` whitebox-scans branches/exceptions/unconventional paths) |
 | `api` | Generate API tests from contracts | `spectest api -i Q1` |
 | `gap` | Detect coverage gaps | `spectest gap -i Q1` |
+| `coverage` | Coverage-driven case completion | `spectest coverage -i Q1` (host-framework tests with coverage → uncovered-branch list md+html → AI relay to fill) |
 | `run` | Run the test pipeline | `spectest run` (no args = full regression; `--unit` module narrowing; `--smoke` P0 smoke fast pass; `--ai` AI visual script; `--case-file` external case file direct run; auto-writes three-level reports SUMMARY/module/CASES every round in md + html) |
 | `regress` | Scope the regression after a change | `spectest regress --task Task-001` |
 | `impact` | Analyze change impact | `spectest impact --task Task-001` |

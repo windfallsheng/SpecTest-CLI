@@ -156,7 +156,7 @@ export async function runFrameworkTests(options: FrameworkRunOptions): Promise<F
 }
 
 /** 执行命令并捕获合并输出（超时 kill） */
-function executeCommand(
+export function executeCommand(
   command: string, args: string[], cwd: string, timeoutMs: number
 ): Promise<string> {
   return new Promise((resolve) => {

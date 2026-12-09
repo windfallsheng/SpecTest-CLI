@@ -1,6 +1,8 @@
 import path from 'path';
 import fs from 'fs-extra';
+import yaml from 'js-yaml';
 import type { SkeletonResult, PreparedSuite } from './suite-skeleton.js';
+import type { WhiteboxScanResult } from './code-scan.js';
 
 /**
  * AI 接力 prompt 组装 —— 铁律「AI 接力协议」
@@ -16,6 +18,18 @@ const SCENARIO_LABEL: Record<string, string> = {
   error: '异常',
   edge: '边缘',
   boundary: '边界',
+};
+
+/** 白盒线索类别中文标签（L2 --code-dir） */
+const CATEGORY_LABEL: Record<string, string> = {
+  branch: '分支',
+  exception: '异常',
+  boundary: '边界',
+  todo: '遗留标记',
+  compat: '兼容',
+  flag: '开关',
+  retry: '重试',
+  lock: '并发锁',
 };
 
 /** 前端端名单：这些端的 UI 用例需同步产出 playwright 视觉回归测试 */
@@ -36,7 +50,8 @@ export interface HandoffRelayContext {
  * 生成接力 prompt（骨架 → 宿主 AI）
  */
 export function buildGenRelayPrompt(
-  projectRoot: string, iteration: string, result: SkeletonResult, handoff?: HandoffRelayContext
+  projectRoot: string, iteration: string, result: SkeletonResult, handoff?: HandoffRelayContext,
+  whitebox?: WhiteboxScanResult
 ): string {
   const lines: string[] = [];
 
@@ -60,6 +75,22 @@ export function buildGenRelayPrompt(
     lines.push(...buildHandoffBlock(handoff));
   }
 
+  // ── 白盒扫描清单（v0.7.0+ L2：--code-dir 源码线索，跨套件全局节）──
+  if (whitebox && whitebox.findings.length > 0) {
+    lines.push(`## 白盒扫描清单（--code-dir ${whitebox.dir}）`);
+    lines.push('');
+    lines.push(`扫描 ${whitebox.filesScanned} 个源码文件，发现 ${whitebox.findings.length} 处非常规路径线索：`);
+    lines.push('');
+    lines.push('| 类别 | 文件:行 | 线索 |');
+    lines.push('| :--- | :--- | :--- |');
+    for (const f of whitebox.findings) {
+      lines.push(`| ${CATEGORY_LABEL[f.category] ?? f.category} | ${f.file}:${f.line} | ${f.snippet.replace(/\|/g, '\\|')} |`);
+    }
+    lines.push('');
+    lines.push('请为上述线索设计针对性用例（tags 加 `whitebox`；与 AC 场景重合的锚定对应 AC，纯白盒缺陷场景关联最接近的 AC）。');
+    lines.push('');
+  }
+
   // ── 骨架清单 ──
   lines.push(`## 骨架套件清单（${result.prepared.length} 个）`);
   lines.push('');
@@ -71,7 +102,7 @@ export function buildGenRelayPrompt(
 
   // ── 每个套件的 AC 清单 + 端专属要求 ──
   for (const p of result.prepared) {
-    lines.push(...buildSuiteBlock(p, iteration));
+    lines.push(...buildSuiteBlock(p, iteration, result.specCoreRoot));
   }
 
   // ── 通用输出契约 ──
@@ -86,6 +117,7 @@ export function buildGenRelayPrompt(
   lines.push('7. 端专属字段按各端模板要求填写（如 h5 填 selector/viewport，backend 填 idempotency/transactionBoundary）');
   lines.push('8. 前端端 UI 用例的视觉回归测试随用例同步生成（见各套件「视觉回归要求」节）');
   lines.push('9. 未配置视觉模型时，视觉回归仍生成并执行（像素比对由 playwright 完成），仅基线确认/失败分析需人工或 visual-review');
+  lines.push('10. 源码结合（v0.7.0+）：结合 TECH.md 与工程源码实现，补充非常规/异常场景用例（tags 加 `whitebox`；正常 AC 场景不加该标签）');
   lines.push('');
   lines.push(`## 完成后回写与执行（全链）`);
   lines.push('');
@@ -138,7 +170,7 @@ function buildHandoffBlock(handoff: HandoffRelayContext): string[] {
   return lines;
 }
 
-function buildSuiteBlock(p: PreparedSuite, iteration: string): string[] {
+function buildSuiteBlock(p: PreparedSuite, iteration: string, specCoreRoot: string | null): string[] {
   const lines: string[] = [];
   lines.push(`## 套件 \`${p.suiteId}\``);
   lines.push('');
@@ -160,6 +192,28 @@ function buildSuiteBlock(p: PreparedSuite, iteration: string): string[] {
     lines.push(`| ${ac.id} | ${SCENARIO_LABEL[ac.scenario] ?? ac.scenario} | ${ac.priority} | ${desc} |`);
   }
   lines.push('');
+
+  // v0.7.0+（L1）：技术规格（TECH.md）全文喂给 AI——针对性用例的事实源
+  if (p.techMdPath && fs.existsSync(p.techMdPath)) {
+    const tech = fs.readFileSync(p.techMdPath, 'utf-8').trim();
+    lines.push('### 技术规格（TECH.md）');
+    lines.push('');
+    lines.push('```');
+    lines.push(tech.length > 3000 ? tech.slice(0, 3000) + '\n…（超出 3000 字符已截断，全文见原文件）' : tech);
+    lines.push('```');
+    lines.push('');
+  }
+
+  // v0.7.0+（L1）：源码结合提示——白盒补充非常规场景（路径源自 .speccore/PROJECT.yaml code_path）
+  const codePath = specCoreRoot ? resolvePlatformCodePath(specCoreRoot, p.platform) : null;
+  if (codePath) {
+    lines.push('### 源码结合（白盒补充）');
+    lines.push('');
+    lines.push(`- 工程源码路径：\`${codePath}\`（源自 .speccore/PROJECT.yaml code_path）`);
+    lines.push('- 请阅读该目录下与本单元相关的实现，补充需求视角之外的非常规场景用例：异常分支、边界判断、兼容逻辑、隐藏开关、越权路径、并发与重试');
+    lines.push('- 白盒补充用例同样锚定 AC（relatedAC 填最接近的 AC 编号）；纯白盒发现的缺陷场景在 tags 中加 `whitebox`');
+    lines.push('');
+  }
 
   // 端专属模板
   const platformPrompt = loadPlatformPrompt(p.platform);
@@ -199,4 +253,22 @@ export function loadPlatformPrompt(platform: string): string {
     }
   }
   return '';
+}
+
+/**
+ * v0.7.0+（L1）：解析 SpecCore 项目根的 .speccore/PROJECT.yaml，
+ * 取当前端名的 code_path 并拼绝对路径（目录存在才算数；任何异常返回 null 不阻断接力）。
+ */
+function resolvePlatformCodePath(specCoreRoot: string, platform: string): string | null {
+  try {
+    const pj = path.join(specCoreRoot, '.speccore', 'PROJECT.yaml');
+    if (!fs.existsSync(pj)) return null;
+    const doc = yaml.load(fs.readFileSync(pj, 'utf-8')) as { platforms?: { name?: string; code_path?: string }[] };
+    const pf = doc?.platforms?.find((x) => x && x.name === platform);
+    if (!pf?.code_path) return null;
+    const abs = path.resolve(specCoreRoot, pf.code_path);
+    return fs.existsSync(abs) ? abs : null;
+  } catch {
+    return null;
+  }
 }

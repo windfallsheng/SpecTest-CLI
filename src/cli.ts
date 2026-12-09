@@ -17,6 +17,7 @@ import { initCommand } from './commands/init.js';
 import { planCommand } from './commands/plan.js';
 import { genCommand } from './commands/gen.js';
 import { apiCommand } from './commands/api.js';
+import { coverageCommand } from './commands/coverage.js';
 import { gapCommand } from './commands/gap.js';
 import { runCommand } from './commands/run.js';
 import { verifyCommand } from './commands/verify.js';
@@ -110,6 +111,7 @@ program
   .option('--apply', 'AI 生成用例后的回写模式（zod 校验 + 矩阵登记 + 索引重建）')
   .option('--handoff <path>', 'SpecCore 交接清单通道（TEST_HANDOFF.md：期次/范围/specDir 权威声明）')
   .option('--project-dir <dir>', '指定 SpecTest 工作区目录（免 cd 执行；配合 --handoff 在 SpecCore 目录里一条命令带两路径）')
+  .option('--code-dir <path>', '源码目录白盒扫描（提取分支/异常/非常规线索喂给用例生成）')
   .action(genCommand);
 
 // 5. 生成 API 测试
@@ -121,6 +123,16 @@ program
   .option('-p, --platform <platform>', '标准端名（服务端，必填）')
   .option('-n, --name <name>', '测试套件名称')
   .action(apiCommand);
+
+// 5b. 覆盖率驱动补用例（v0.7.0+ L3）
+program
+  .command('coverage')
+  .alias('cov')
+  .description('覆盖率驱动补用例（宿主框架测试带覆盖率 → 未覆盖分支清单 → AI 接力补测）')
+  .option('-i, --iteration <name>', '指定期次名称')
+  .option('--project-dir <dir>', '指定 SpecTest 工作区目录（免 cd 执行）')
+  .option('--timeout <ms>', '执行超时毫秒（默认 180000）', (v: string) => parseInt(v, 10))
+  .action(coverageCommand);
 
 // 6. 覆盖缺口分析
 program

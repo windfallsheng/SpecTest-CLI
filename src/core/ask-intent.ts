@@ -21,6 +21,7 @@ export type TestIntent =
   | 'gen'             // 生成测试用例（AI 接力）
   | 'full_run'        // 生成用例并跑完执行/门禁全程（编排意图）
   | 'api'             // 接口测试用例生成
+  | 'coverage'        // 覆盖率驱动补用例（L3）
   | 'gap'             // 覆盖缺口检测
   | 'run'             // 执行测试
   | 'verify'          // 文档静态验证
@@ -80,8 +81,8 @@ const TEST_COMMAND_MAPPINGS: TestCommandMapping[] = [
     id: 'gen',
     intent: 'gen',
     priority: 98,
-    triggers: ['生成测试用例', '生成用例', '补用例', '写测试用例', '补测试用例', '按交接清单生成用例', '根据交接清单生成用例', '按交接清单补用例', '按交接清单写用例'],
-    patterns: ['生成(.+)用例', '补(.+)用例', '给(.+)写测试', '写(.+)用例', '(按|根据|依据)交接清单(.+)?(生成|补|写)(.+)?用例', '交接清单(.+)?用例'],
+    triggers: ['生成测试用例', '生成用例', '补用例', '写测试用例', '补测试用例', '按交接清单生成用例', '根据交接清单生成用例', '按交接清单补用例', '按交接清单写用例', '结合源码生成用例', '根据代码生成用例'],
+    patterns: ['生成(.+)用例', '补(.+)用例', '给(.+)写测试', '写(.+)用例', '(按|根据|依据)交接清单(.+)?(生成|补|写)(.+)?用例', '交接清单(.+)?用例', '(结合|根据)源码(.+)?(生成|写|补)(.+)?用例'],
     description: '生成测试用例 — 骨架预建 + [SPECTEST_PROMPT] AI 接力（exitCode 10）',
     example: 'spectest gen -i Q1 --type unit',
   },
@@ -111,6 +112,15 @@ const TEST_COMMAND_MAPPINGS: TestCommandMapping[] = [
     patterns: ['生成接口(.+)', '生成(.+)接口'],
     description: '接口测试用例 — 解析 API_CONTRACT.yaml 确定性生成五类契约场景',
     example: 'spectest api -i Q1 -p booking-service',
+  },
+  {
+    id: 'coverage',
+    intent: 'coverage',
+    priority: 70,
+    triggers: ['覆盖率', '跑覆盖率', '未覆盖分支', '代码覆盖', '覆盖测试'],
+    patterns: ['覆盖(.+)?分支', '跑(.+)?覆盖率', '补(.+)?覆盖'],
+    description: '覆盖率驱动补用例 — 宿主框架测试带覆盖率执行，未覆盖分支清单 AI 接力补测',
+    example: 'spectest coverage -i Q1',
   },
   {
     id: 'contract-run',
@@ -403,6 +413,10 @@ function extractTestParams(input: string): Record<string, string> {
   const caseFileMatch = input.match(/案例文件[：:\s]+([^\s,，]+)/) || input.match(/--case-file[=\s]+(\S+)/);
   if (caseFileMatch) params.caseFile = caseFileMatch[1];
 
+  // v0.7.0+（L2）：源码目录白盒扫描（gen --code-dir 上下文：「结合源码 src 生成用例」）
+  const codeDirMatch = input.match(/--code-dir[=\s]+(\S+)/) || input.match(/源码目录[：:\s]+([^\s,，]+)/);
+  if (codeDirMatch) params.codeDir = codeDirMatch[1];
+
   return params;
 }
 
@@ -423,6 +437,7 @@ export function getIntentLabel(intent: TestIntent): string {
     gen: '⚙️ 生成测试用例',
     full_run: '🚀 生成用例并跑完执行/门禁全程',
     api: '🔌 生成接口测试用例',
+    coverage: '📊 覆盖率驱动补用例',
     gap: '🕳️ 检测覆盖缺口',
     run: '▶️ 执行测试',
     verify: '📐 文档静态验证',

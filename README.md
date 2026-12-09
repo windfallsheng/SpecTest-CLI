@@ -107,9 +107,10 @@ SpecTest 的分工纪律：**确定性的事 CLI 做，创造性的事 AI 做**�
 | `ask` | 说人话智能入口 | `spectest ask "跑一下测试"` |
 | `init` | 初始化测试项目 | `spectest init --iteration Q1`（`--register <SpecCore 目录>` 登记全局注册表） |
 | `plan` | 生成测试计划 | `spectest plan -i Q1 --goal "订单导出"` |
-| `gen` | 从 AC 生成用例 | `spectest gen -i Q1 --type unit`（交接线：`gen --handoff TEST_HANDOFF.md`，跨目录加 `--project-dir <工作区>`） |
+| `gen` | 从 AC 生成用例 | `spectest gen -i Q1 --type unit`（交接线：`gen --handoff TEST_HANDOFF.md`，跨目录加 `--project-dir <工作区>`；源码结合：接力自动带 TECH.md + code_path 提示，`--code-dir <目录>` 白盒扫描分支/异常/非常规线索） |
 | `api` | 从 API 契约生成接口测试 | `spectest api -i Q1` |
 | `gap` | 检测覆盖缺口 | `spectest gap -i Q1` |
+| `coverage` | 覆盖率驱动补用例 | `spectest coverage -i Q1`（宿主框架测试带覆盖率 → 未覆盖分支清单 md+html → AI 接力补测） |
 | `run` | 执行测试流水线 | `spectest run`（无参 = 全量回归；`--unit` 模块级过滤全链收窄；`--smoke` 冒烟 P0 快跑；`--ai` AI 视觉验证剧本；`--case-file` 外部案例文件直跑；每轮自动落盘三级报告 SUMMARY/模块级/CASES，md + html 双格式） |
 | `regress` | 变更后圈定回归范围 | `spectest regress --task Task-001` |
 | `impact` | 分析变更影响 | `spectest impact --task Task-001` |

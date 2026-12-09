@@ -44,6 +44,8 @@ export interface PreparedSuite {
   acCount: number;
   specPath: string;
   specHash: string;
+  /** 端级技术规格（020-specs/{单元}/{端}/TECH.md，存在才非空）——L1 白盒接力输入 */
+  techMdPath: string | null;
   suiteDir: string;
   /** 相对上次骨架 AC 是否变化（版本锚对比） */
   acChanged: boolean;
@@ -59,6 +61,8 @@ export interface SkeletonResult {
   prepared: PreparedSuite[];
   /** 规格缺口：SPEC-SKELETON 单元（报缺不脑补） */
   specGaps: { platform: string; unit: string; reason: string }[];
+  /** SpecCore 项目根（.speccore/PROJECT.yaml 所在处）——L1 源码路径提示的事实源；外部通道无则 null */
+  specCoreRoot: string | null;
 }
 
 export function getSuiteDir(
@@ -222,6 +226,7 @@ export function prebuildSuites(
       acCount: e.acs.length,
       specPath: e.testMdPath!,
       specHash,
+      techMdPath: e.techMdPath,
       suiteDir,
       acChanged,
       owner,
@@ -230,7 +235,11 @@ export function prebuildSuites(
     });
   }
 
-  return { prepared, specGaps };
+  // L1 源码路径提示的事实源：SpecCore 项目根（.speccore/PROJECT.yaml 存在才算数；外部通道无则 null）
+  const candidateRoot = path.dirname(index.iterationDir);
+  const specCoreRoot = fs.existsSync(path.join(candidateRoot, '.speccore', 'PROJECT.yaml')) ? candidateRoot : null;
+
+  return { prepared, specGaps, specCoreRoot };
 }
 
 function buildScaffoldMarkdown(

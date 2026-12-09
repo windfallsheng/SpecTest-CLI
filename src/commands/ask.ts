@@ -205,12 +205,17 @@ async function executeIntent(id: string, p: Record<string, any>): Promise<void> 
     case 'gen':
     case 'full-run': {
       const { genCommand } = await import('./gen.js');
-      await genCommand({ iteration: p.iteration, platform: p.platform, unit: p.unit, type: p.type, specDir: p.specDir, handoff: p.handoff });
+      await genCommand({ iteration: p.iteration, platform: p.platform, unit: p.unit, type: p.type, specDir: p.specDir, handoff: p.handoff, codeDir: p.codeDir });
       break;
     }
     case 'api': {
       const { apiCommand } = await import('./api.js');
       await apiCommand({ iteration: p.iteration, platform: p.platform });
+      break;
+    }
+    case 'coverage': {
+      const { coverageCommand } = await import('./coverage.js');
+      await coverageCommand({ iteration: p.iteration });
       break;
     }
     case 'gap': {
@@ -338,8 +343,9 @@ function buildCliArgs(id: string, p: Record<string, any>): string {
     case 'init': flag('-i', p.iteration); break;
     case 'plan': flag('-i', p.iteration); flag('--goal', p.goal); break;
     case 'gen':
-    case 'full-run': flag('-i', p.iteration); flag('-p', p.platform); flag('-u', p.unit); flag('-t', p.type); flag('--spec-dir', p.specDir); flag('--handoff', p.handoff); break;
+    case 'full-run': flag('-i', p.iteration); flag('-p', p.platform); flag('-u', p.unit); flag('-t', p.type); flag('--spec-dir', p.specDir); flag('--handoff', p.handoff); flag('--code-dir', p.codeDir); break;
     case 'api': flag('-i', p.iteration); flag('-p', p.platform); break;
+    case 'coverage': flag('-i', p.iteration); break;
     case 'gap': flag('-i', p.iteration); break;
     case 'run': flag('-i', p.iteration); flag('-u', p.unit); flag('-p', p.platform); flag('--suite', p.suite); flag('--case-file', p.caseFile); if (p.smoke === 'true') parts.push('--smoke'); if (p.ai === 'true') parts.push('--ai'); break;
     case 'verify': flag('-i', p.iteration); flag('-p', p.platform); break;
