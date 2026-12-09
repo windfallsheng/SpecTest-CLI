@@ -85,6 +85,29 @@ spectest gate --iteration Q1
 
 **边界哲学**：断言规格的事 SpecTest 亲自做，断言实现的事借宿主框架之手做。三层结果归一为同一份记录，先轻后重，哪层失败停在哪层。
 
+### 数据库状态断言与依赖编排（v0.8.0+）
+
+纯后端功能测试的两块短板补齐：
+
+- **`dbCheck` DB 断言**：用例声明 `dbCheck: { query, expect }`，契约执行（HTTP 通过）后查询对比数据库状态，断言不过即用例失败。三层通道如实递进——environments 配 `database` 节走直连（mysql2/pg 惰性加载）；配 `exec` 走命令通道（stdout TSV 逐行对比）；都缺转 `[SPECTEST_PROMPT]` AI 接力人工确认。驱动缺失/配置缺位如实报缺跳过，不误判失败。
+- **`dependsOn` 依赖编排**：用例声明 `dependsOn: [用例 ID]`，同一执行集内按拓扑序执行；前置失败/阻塞 → 依赖用例级联 blocked（根因是前置，不计失败）；循环依赖/缺失依赖静态拦截。
+- **`extract` 变量传递**：`extract: { bookingId: "$.data.id" }` 提取响应，`{{变量}}` 占位让后置断言用上前置响应。
+
+```yaml
+id: TS-booking-service-booking-api-EP-002
+testData:
+  method: POST
+  path: /api/bookings
+  body: { userId: "U-1", roomId: "{{roomId}}" }
+  expectStatus: 200
+extract: { bookingId: "$.data.id" }
+dependsOn: ["TS-booking-service-room-api-EP-001"]
+dbCheck:
+  query: SELECT status FROM bookings WHERE id = ?
+  params: ["{{bookingId}}"]
+  expect: { equals: { status: CONFIRMED } }
+```
+
 ### 全量层与迭代层：资产与事实分家
 
 | | 全量层 `GLOBAL/cases/` | 迭代层 `iterations/{期次}/` |

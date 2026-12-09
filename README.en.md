@@ -74,6 +74,29 @@ Layer 3  Host Framework (scheduled run)
 
 **Boundary philosophy**: what asserts the spec, SpecTest does itself; what asserts the implementation, it delegates to the host framework. All three layers normalize into one record — light first, fail-fast.
 
+### DB State Assertion & Dependency Orchestration (v0.8.0+)
+
+Two gaps in pure-backend functional testing, closed:
+
+- **`dbCheck` DB assertion**: a case declares `dbCheck: { query, expect }`; after the contract execution passes (HTTP ok) the DB state is queried and compared — a failed assertion fails the case. Three honest channels: a `database` section in environments → direct connect (mysql2/pg lazy-loaded); an `exec` command → command channel (stdout TSV compared row by row); neither → `[SPECTEST_PROMPT]` AI relay for manual confirmation. Missing drivers/config are honestly reported as skipped, never misjudged as failures.
+- **`dependsOn` orchestration**: a case declares `dependsOn: [case ID]`; cases in one execution set run in topological order; a failed/blocked predecessor cascades to block dependents (root cause is the predecessor, not counted as failed); cycles/missing deps are statically intercepted.
+- **`extract` variable passing**: `extract: { bookingId: "$.data.id" }` extracts from the response, and `{{var}}` placeholders let later assertions reuse earlier responses.
+
+```yaml
+id: TS-booking-service-booking-api-EP-002
+testData:
+  method: POST
+  path: /api/bookings
+  body: { userId: "U-1", roomId: "{{roomId}}" }
+  expectStatus: 200
+extract: { bookingId: "$.data.id" }
+dependsOn: ["TS-booking-service-room-api-EP-001"]
+dbCheck:
+  query: SELECT status FROM bookings WHERE id = ?
+  params: ["{{bookingId}}"]
+  expect: { equals: { status: CONFIRMED } }
+```
+
 ### Global Layer vs Iteration Layer: assets apart from facts
 
 | | Global layer `GLOBAL/cases/` | Iteration layer `iterations/{iter}/` |

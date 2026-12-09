@@ -121,7 +121,7 @@ async function runPipeline(
   let contractEntries: Awaited<ReturnType<typeof runContractMatrix>> = [];
   let frameworkResult: { framework: string | null; total: number; passed: number; failed: number; skipped: number } | null = null;
   let externalCases: ExecutableCase[] | undefined;
-  let externalFact: { platform: string; unit: string; caseIds: string[]; failures: { caseId: string; reason: string }[] } | null = null;
+  let externalFact: { platform: string; unit: string; caseIds: string[]; failures: { caseId: string; reason: string }[]; blocked: { caseId: string; reason: string }[] } | null = null;
   const finishWithReport = (status: 'done' | 'failed'): 'done' | 'failed' => {
     const facts: RunReportFacts = {
       iteration,
@@ -131,6 +131,8 @@ async function runPipeline(
       staticVerify,
       contractResults: contractEntries.map((e) => ({
         env: e.env, total: e.result.total, passed: e.result.passed, failed: e.result.failed, skippedReasons: e.result.skippedReasons,
+        // v0.8.0+: 依赖阻塞与 DB 断言事实透传（报告如实呈现，阻塞不计失败）
+        blocked: e.result.blocked, blockedReasons: e.result.blockedReasons, dbChecks: e.result.dbChecks,
       })),
       framework: frameworkResult,
       units: options.unit ? [options.unit] : undefined,
@@ -215,7 +217,7 @@ async function runPipeline(
     if (options.caseFile) {
       const ext = loadExternalCases(projectRoot, options.caseFile, options.platform, iteration);
       externalCases = ext.cases;
-      externalFact = { platform: ext.platform, unit: ext.unit, caseIds: ext.cases.map((c) => c.caseId), failures: [] };
+      externalFact = { platform: ext.platform, unit: ext.unit, caseIds: ext.cases.map((c) => c.caseId), failures: [], blocked: [] };
       logger.info(`📄 外部案例直跑：${ext.cases.length} 条（挂载 ${ext.platform}/${ext.unit}）`);
     }
     if (options.smoke) logger.info('🚬 冒烟模式：契约层收窄 P0 高优先级快跑');
@@ -240,6 +242,12 @@ async function runPipeline(
         for (const f of e.result.failures) {
           if (extIds.has(f.caseId)) externalFact.failures.push({ caseId: f.caseId, reason: f.reason });
         }
+        // v0.8.0+: 依赖阻塞反推（blockedReasons 形如 "caseId: reason"；阻塞根因是前置，不混入 failures）
+        for (const b of e.result.blockedReasons) {
+          const sep = b.indexOf(':');
+          const caseId = sep > 0 ? b.slice(0, sep) : '';
+          if (extIds.has(caseId)) externalFact.blocked.push({ caseId, reason: b.slice(sep + 1).trim() });
+        }
       }
     }
     const executed = contractEntries.filter((e) => e.result.total > 0 || e.result.failures.length > 0);
@@ -251,7 +259,7 @@ async function runPipeline(
         const deployProbeFail = c.failures.find((f) => f.caseId === '(deploy-probe)');
         const line = deployProbeFail
           ? `│  环境 ${e.env}：部署未就绪（严格模式判失败）`.padEnd(42) + '│'
-          : `│  环境 ${e.env}：${c.passed}/${c.total}  通过，${c.failed} 失败`.padEnd(42) + '│';
+          : `│  环境 ${e.env}：${c.passed}/${c.total}  通过，${c.failed} 失败，${c.blocked} 阻塞`.padEnd(42) + '│';
         console.log(line);
       }
       console.log('└───────────────────────────────────────────┘');

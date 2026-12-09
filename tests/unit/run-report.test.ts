@@ -51,7 +51,7 @@ function buildFacts(overrides: Partial<RunReportFacts> = {}): RunReportFacts {
     startedAt: '2026-01-01 00:00:00',
     envs: ['sit'],
     staticVerify: { passed: true, errorCount: 0, warningCount: 0 },
-    contractResults: [{ env: 'sit', total: 1, passed: 1, failed: 0, skippedReasons: [] }],
+    contractResults: [{ env: 'sit', total: 1, passed: 1, failed: 0, skippedReasons: [], blocked: 0, blockedReasons: [], dbChecks: [] }],
     framework: { framework: 'vitest', total: 1, passed: 1, failed: 0, skipped: 0 },
     pipelineStatus: 'done',
     ...overrides,
@@ -152,6 +152,7 @@ describe('generateRunReport 外部案例直跑节（v0.6.0+ --case-file）', () 
         unit: 'booking',
         caseIds: ['TS-h5-mobile-booking-unit-AC-900', 'TS-h5-mobile-booking-unit-AC-901'],
         failures: [{ caseId: 'TS-h5-mobile-booking-unit-AC-901', reason: '状态码 500 ≠ 200' }],
+        blocked: [],
       },
     });
     const out = generateRunReport(root, facts);
@@ -181,6 +182,7 @@ describe('generateRunReport 外部案例直跑节（v0.6.0+ --case-file）', () 
         unit: 'booking',
         caseIds: ['TS-h5-mobile-booking-unit-AC-900'],
         failures: [],
+        blocked: [],
       },
     });
     const out = generateRunReport(root, facts);
@@ -188,5 +190,41 @@ describe('generateRunReport 外部案例直跑节（v0.6.0+ --case-file）', () 
     expect(cases).toContain('TS-h5-mobile-booking-unit-AC-900');
     expect(cases).toContain('外部直跑');
     expect(cases).toContain('✅ 通过');
+  });
+});
+
+describe('v0.8.0 报告呈现：依赖阻塞与 DB 断言', () => {
+  it('SUMMARY 层 2 行并排呈现阻塞数与 DB 断言', () => {
+    const facts = buildFacts({
+      contractResults: [{
+        env: 'sit', total: 3, passed: 2, failed: 0, skippedReasons: [],
+        blocked: 1, blockedReasons: ['TS-x: 前置用例 TS-y failed \u2192 \u7ea7\u8054\u963b\u585e'],
+        dbChecks: [{ caseId: 'TS-x', passed: true }],
+      }],
+    });
+    const out = generateRunReport(root, facts);
+    const text = fs.readFileSync(out.summaryPath, 'utf-8');
+    expect(text).toContain('1 \u963b\u585e');
+    expect(text).toContain('DB \u65ad\u8a00 1/1 \u8fc7');
+  });
+
+  it('外部案例直跑：blocked 用例呈现为阻塞（不误判通过）', () => {
+    const facts = buildFacts({
+      externalCases: {
+        platform: 'h5-mobile',
+        unit: 'booking',
+        caseIds: ['TS-h5-mobile-booking-unit-AC-900', 'TS-h5-mobile-booking-unit-AC-901'],
+        failures: [],
+        blocked: [{ caseId: 'TS-h5-mobile-booking-unit-AC-901', reason: '前置用例失败 → 级联阻塞' }],
+      },
+    });
+    const out = generateRunReport(root, facts);
+    const summary = fs.readFileSync(out.summaryPath, 'utf-8');
+    expect(summary).toContain('⛔ 阻塞');
+    expect(summary).toContain('阻塞 1');
+    const extMd = path.join(out.dir, 'modules', 'h5-mobile-external.md');
+    expect(fs.readFileSync(extMd, 'utf-8')).toContain('阻塞 1');
+    const cases = fs.readFileSync(out.casesPath, 'utf-8');
+    expect(cases).toContain('⛔ 阻塞');
   });
 });

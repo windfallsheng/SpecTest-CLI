@@ -1,6 +1,7 @@
 import path from 'path';
 import fs from 'fs-extra';
 import yaml from 'js-yaml';
+import type { DbConnection } from './db-check.js';
 
 /**
  * environment.ts —— 契约执行环境配置
@@ -18,6 +19,8 @@ export interface TestEnvironment {
   timeoutMs: number;
   /** 公共请求头 */
   headers: Record<string, string>;
+  /** v0.8.0+: DB 断言连接（type: mysql | postgres；密码支持 ${VAR} 占位） */
+  database?: DbConnection | null;
 }
 
 const DEFAULT_TIMEOUT = 5000;
@@ -40,10 +43,27 @@ export function loadEnvironment(projectRoot: string, env: string): TestEnvironme
       baseUrl,
       timeoutMs: typeof doc.timeoutMs === 'number' ? doc.timeoutMs : DEFAULT_TIMEOUT,
       headers: resolveHeaders(doc.headers),
+      database: parseDatabase(doc.database),
     };
   } catch {
     return null;
   }
+}
+
+/** v0.8.0+: 解析 database 节（type 非 mysql/postgres → null 报缺，不脑补默认值） */
+function parseDatabase(raw: unknown): DbConnection | null | undefined {
+  if (raw === undefined || raw === null) return undefined;
+  if (typeof raw !== 'object') return null;
+  const d = raw as Record<string, unknown>;
+  if (d.type !== 'mysql' && d.type !== 'postgres') return null;
+  return {
+    type: d.type,
+    host: typeof d.host === 'string' ? d.host : undefined,
+    port: typeof d.port === 'number' ? d.port : undefined,
+    user: typeof d.user === 'string' ? d.user : undefined,
+    password: typeof d.password === 'string' ? resolveVars(d.password) : undefined,
+    name: typeof d.name === 'string' ? d.name : undefined,
+  };
 }
 
 /** 解析请求头中的 ${VAR} 环境变量占位 */

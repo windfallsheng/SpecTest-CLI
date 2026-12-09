@@ -112,4 +112,25 @@ name: 无测试数据
     expect(r.platform).toBe('admin-web');
     expect(r.cases[0].platform).toBe('admin-web');
   });
+
+  it('api 类型 EP 后缀：端/单元提取 + dbCheck/dependsOn 透传（v0.8.0+）', () => {
+    writeMatrix('booking-service', 'booking');
+    const f = writeCaseFile('api.yaml', `id: TS-booking-service-booking-api-EP-001
+name: 创建预订
+type: api
+testData:
+  method: POST
+  path: /api/bookings
+  expectStatus: 200
+dependsOn: ['TS-booking-service-booking-api-EP-000']
+dbCheck:
+  query: SELECT status FROM bookings WHERE id = ?
+  exec: "printf 'CONFIRMED\\n'"
+`);
+    const r = loadExternalCases(root, f, undefined, ITERATION);
+    expect(r.platform).toBe('booking-service');
+    expect(r.unit).toBe('booking');
+    expect(r.cases[0].dependsOn).toEqual(['TS-booking-service-booking-api-EP-000']);
+    expect(r.cases[0].dbCheck?.query).toContain('SELECT status');
+  });
 });

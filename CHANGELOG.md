@@ -1,5 +1,19 @@
 # 更新日志
 
+## 0.8.0（2026-12-09）
+
+### 新功能（数据库状态断言 + 用例级依赖编排）
+
+- **`dbCheck` DB 状态断言**：用例声明 `dbCheck: { query, expect }`，契约执行（HTTP 通过）后查询对比数据库状态，断言不过即用例失败。三层通道如实递进：environments/{env}.yaml 配 `database` 节（mysql/postgres）走直连通道（mysql2/pg 惰性加载，未装如实报缺提示 npm i）；配 `exec` 走命令通道（stdout 每行一条记录、列 TAB 分隔）；都缺转 `[SPECTEST_PROMPT]` AI 接力人工确认（用例转 skipped，不误判失败）。expect 支持 rows 数/区间、equals 列值对比、expectNotExists
+- **`dependsOn` 用例级依赖编排**：用例声明 `dependsOn: [用例 ID]`，同一执行集内 Kahn 拓扑序执行；自依赖/缺失依赖/循环依赖静态 blocked 如实回填矩阵；前置失败/阻塞 → 依赖用例级联 blocked（根因是前置，不计 failed，防成片误报）
+- **`extract` 响应提取 + `{{变量}}` 占位**：`extract: { bookingId: "$.data.id" }` 点路径提取响应（支持数组下标）；body/query/dbCheck 中的 `{{变量}}` 在请求前解析，缺变量如实报缺
+- 契约执行结果与三级报告新增 blocked 阻塞数/阻塞明细与 dbChecks DB 断言明细（SUMMARY 层 2 行、外部案例节、HTML 版并排呈现；矩阵回填 blocked 状态）
+- 外部案例直跑（--case-file）同步享有 dependsOn/dbCheck/extract 能力（阻塞用例如实呈现，不误判通过）
+
+### 测试
+
+- 新增 32 例——case-topo 拓扑 8 例（序/缺失依赖/自依赖/环/级联/环外依赖环内）+ db-check 三层通道 10 例（路径提取/占位解析/直连缺驱动/exec TSV/relay 接力/断言对比）+ schema/environment 5 例 + step5-execution 增 2 例（database 节解析）+ 依赖与 DB 断言端到端 5 例（链全过/级联 blocked/dbCheck exec/断言失败/relay 转人工）+ 报告呈现 2 例（SUMMARY 阻塞与 DB 断言/外部案例阻塞不误判），全量 273 通过 + 2 条件跳过
+
 ## 0.7.1（2026-12-09）
 
 ### 变更（init 语义重构：对齐 speccore）

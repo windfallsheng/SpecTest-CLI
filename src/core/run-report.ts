@@ -22,6 +22,11 @@ export interface ContractRunReportEntry {
   passed: number;
   failed: number;
   skippedReasons: string[];
+  /** v0.8.0+: 依赖阻塞数（dependsOn 级联/环，不计失败） */
+  blocked: number;
+  blockedReasons: string[];
+  /** v0.8.0+: DB 断言明细（caseId → 是否通过） */
+  dbChecks: { caseId: string; passed: boolean }[];
 }
 
 /** 外部案例直跑事实（--case-file） */
@@ -34,6 +39,8 @@ export interface ExternalCaseFact {
   caseIds: string[];
   /** 失败明细（caseId → 原因）；不在列表内 = 通过 */
   failures: { caseId: string; reason: string }[];
+  /** v0.8.0+: 依赖阻塞明细（dependsOn 级联/环）；不在 failures 也不在 blocked = 通过 */
+  blocked: { caseId: string; reason: string }[];
 }
 
 export interface RunReportFacts {
@@ -188,7 +195,10 @@ function renderSummary(facts: RunReportFacts, modules: ModuleFact[], aiResult: s
   if (facts.contractResults.length > 0) {
     for (const e of facts.contractResults) {
       const skipNote = e.skippedReasons.length > 0 ? `（跳过：${e.skippedReasons[0].slice(0, 40)}）` : '';
-      lines.push(`| 层 2 契约执行（${e.env}） | ${e.failed === 0 ? '✅' : '❌'} ${e.passed}/${e.total} 通过，${e.failed} 失败${skipNote} |`);
+      // v0.8.0+: 依赖阻塞与 DB 断言如实并排呈现（阻塞根因是前置，不计入失败）
+      const blockNote = e.blocked > 0 ? `，${e.blocked} 阻塞` : '';
+      const dbNote = e.dbChecks.length > 0 ? `，DB 断言 ${e.dbChecks.filter((d) => d.passed).length}/${e.dbChecks.length} 过` : '';
+      lines.push(`| 层 2 契约执行（${e.env}） | ${e.failed === 0 ? '✅' : '❌'} ${e.passed}/${e.total} 通过，${e.failed} 失败${blockNote}${dbNote}${skipNote} |`);
     }
   } else {
     lines.push(`| 层 2 契约执行 | 未执行${facts.envs.length > 0 ? `（环境 ${facts.envs.join('、')} 无契约用例或全部跳过）` : ''} |`);
@@ -250,15 +260,18 @@ function renderSummary(facts: RunReportFacts, modules: ModuleFact[], aiResult: s
   if (facts.externalCases) {
     const ext = facts.externalCases;
     const failedIds = new Set(ext.failures.map((f) => f.caseId));
-    const passed = ext.caseIds.filter((id) => !failedIds.has(id)).length;
+    const blockedIds = new Set(ext.blocked.map((b) => b.caseId));
+    const passed = ext.caseIds.filter((id) => !failedIds.has(id) && !blockedIds.has(id)).length;
     lines.push('## 外部案例直跑（--case-file）', '');
-    lines.push(`- 挂载模块：${ext.platform}/${ext.unit}  |  用例 ${ext.caseIds.length} 条  |  通过 ${passed}  |  失败 ${ext.failures.length}`);
+    lines.push(`- 挂载模块：${ext.platform}/${ext.unit}  |  用例 ${ext.caseIds.length} 条  |  通过 ${passed}  |  失败 ${ext.failures.length}  |  阻塞 ${ext.blocked.length}`);
     lines.push(`- 模块报告：[modules/${ext.platform}-external.md](modules/${ext.platform}-external.md)`, '');
-    lines.push('| 用例 ID | 结果 | 失败原因 |');
+    lines.push('| 用例 ID | 结果 | 失败/阻塞原因 |');
     lines.push('|:---|:---:|:---|');
     for (const id of ext.caseIds) {
       const f = ext.failures.find((x) => x.caseId === id);
-      lines.push(`| ${id} | ${f ? '❌ 失败' : '✅ 通过'} | ${f ? f.reason.slice(0, 60) : '—'} |`);
+      const b = ext.blocked.find((x) => x.caseId === id);
+      const label = f ? '❌ 失败' : b ? '⛔ 阻塞' : '✅ 通过';
+      lines.push(`| ${id} | ${label} | ${f ? f.reason.slice(0, 60) : b ? b.reason.slice(0, 60) : '—'} |`);
     }
     lines.push('');
   }
@@ -317,7 +330,7 @@ function renderModuleReport(mod: ModuleFact): string {
 /** 外部案例模块级报告（modules/{端}-external.md）：上统计卡 + 下明细 */
 function renderExternalModuleReport(facts: RunReportFacts, ext: ExternalCaseFact): string {
   const total = ext.caseIds.length;
-  const passed = total - ext.failures.length;
+  const passed = total - ext.failures.length - ext.blocked.length;
   const passRate = total > 0 ? `${((passed / total) * 100).toFixed(1)}%` : '—';
   const lines: string[] = [];
   lines.push(`# 模块报告 — ${ext.platform}/${ext.unit}（外部案例直跑）`, '');
@@ -328,7 +341,7 @@ function renderExternalModuleReport(facts: RunReportFacts, ext: ExternalCaseFact
   lines.push('| 指标 | 值 |');
   lines.push('|:---|:---|');
   lines.push(`| 用例总数 | ${total} |`);
-  lines.push(`| 本轮执行 | ${total} 条（通过 ${passed} / 失败 ${ext.failures.length}） |`);
+  lines.push(`| 本轮执行 | ${total} 条（通过 ${passed} / 失败 ${ext.failures.length} / 阻塞 ${ext.blocked.length}） |`);
   lines.push(`| 通过率 | ${passRate} |`);
   lines.push('| AC 覆盖 | —（外部用例未登记矩阵） |');
   lines.push('');
@@ -338,11 +351,13 @@ function renderExternalModuleReport(facts: RunReportFacts, ext: ExternalCaseFact
   if (total === 0) {
     lines.push('（无外部用例）', '');
   } else {
-    lines.push('| 用例 ID | 结果 | 失败原因 |');
+    lines.push('| 用例 ID | 结果 | 失败/阻塞原因 |');
     lines.push('|:---|:---:|:---|');
     for (const id of ext.caseIds) {
       const f = ext.failures.find((x) => x.caseId === id);
-      lines.push(`| ${id} | ${f ? '❌ 失败' : '✅ 通过'} | ${f ? f.reason.slice(0, 50) : '—'} |`);
+      const b = ext.blocked.find((x) => x.caseId === id);
+      const label = f ? '❌ 失败' : b ? '⛔ 阻塞' : '✅ 通过';
+      lines.push(`| ${id} | ${label} | ${f ? f.reason.slice(0, 50) : b ? b.reason.slice(0, 50) : '—'} |`);
     }
     lines.push('');
   }
@@ -371,9 +386,11 @@ function renderCasesDetail(facts: RunReportFacts, modules: ModuleFact[]): string
   if (facts.externalCases) {
     const ext = facts.externalCases;
     const failedIds = new Set(ext.failures.map((f) => f.caseId));
+    const blockedIds = new Set(ext.blocked.map((b) => b.caseId));
     for (const id of ext.caseIds) {
       total++;
-      tableLines.push(`| ${id} | ${ext.platform}/${ext.unit}（外部直跑） | — | — | ${failedIds.has(id) ? '❌ 失败' : '✅ 通过'} |`);
+      const label = failedIds.has(id) ? '❌ 失败' : blockedIds.has(id) ? '⛔ 阻塞' : '✅ 通过';
+      tableLines.push(`| ${id} | ${ext.platform}/${ext.unit}（外部直跑） | — | — | ${label} |`);
     }
   }
   if (total === 0) {
@@ -453,7 +470,8 @@ function pipelineTableHtml(facts: RunReportFacts): string {
   }
   if (facts.contractResults.length > 0) {
     for (const e of facts.contractResults) {
-      rows.push(`<tr><td>层 2 契约执行（${escapeHtml(e.env)}）</td><td>${e.failed === 0 ? '<span class="ok">✅</span>' : '<span class="bad">❌</span>'} ${e.passed}/${e.total} 通过，${e.failed} 失败</td></tr>`);
+      const blockNote = e.blocked > 0 ? `，${e.blocked} 阻塞` : '';
+      rows.push(`<tr><td>层 2 契约执行（${escapeHtml(e.env)}）</td><td>${e.failed === 0 ? '<span class="ok">✅</span>' : '<span class="bad">❌</span>'} ${e.passed}/${e.total} 通过，${e.failed} 失败${blockNote}</td></tr>`);
     }
   } else {
     rows.push('<tr><td>层 2 契约执行</td><td>未执行</td></tr>');
@@ -572,25 +590,31 @@ function externalCardHtml(facts: RunReportFacts): string {
   const ext = facts.externalCases;
   if (!ext) return '';
   const total = ext.caseIds.length;
-  const passed = total - ext.failures.length;
+  const passed = total - ext.failures.length - ext.blocked.length;
   const rows = ext.caseIds.map((id) => {
     const f = ext.failures.find((x) => x.caseId === id);
-    return `<tr><td>${escapeHtml(id)}</td><td>${f ? '<span class="bad">❌ 失败</span>' : '<span class="ok">✅ 通过</span>'}</td><td>${escapeHtml(f ? f.reason.slice(0, 60) : '—')}</td></tr>`;
+    const b = ext.blocked.find((x) => x.caseId === id);
+    const result = f ? '<span class="bad">❌ 失败</span>' : b ? '<span style="color:var(--warn)">⛔ 阻塞</span>' : '<span class="ok">✅ 通过</span>';
+    const reason = f ? f.reason.slice(0, 60) : b ? b.reason.slice(0, 60) : '—';
+    return `<tr><td>${escapeHtml(id)}</td><td>${result}</td><td>${escapeHtml(reason)}</td></tr>`;
   }).join('');
   return `
 <div class="card"><h2>外部案例直跑（--case-file）</h2>
-<p class="meta">挂载模块：${escapeHtml(ext.platform)}/${escapeHtml(ext.unit)} ｜ 用例 ${total} 条 ｜ 通过 ${passed} ｜ 失败 ${ext.failures.length} ｜ <a href="modules/${escapeHtml(ext.platform)}-external.html">模块报告</a></p>
-<table><thead><tr><th>用例 ID</th><th>结果</th><th>失败原因</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+<p class="meta">挂载模块：${escapeHtml(ext.platform)}/${escapeHtml(ext.unit)} ｜ 用例 ${total} 条 ｜ 通过 ${passed} ｜ 失败 ${ext.failures.length} ｜ 阻塞 ${ext.blocked.length} ｜ <a href="modules/${escapeHtml(ext.platform)}-external.html">模块报告</a></p>
+<table><thead><tr><th>用例 ID</th><th>结果</th><th>失败/阻塞原因</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 
 /** 外部案例模块级报告 HTML（modules/{端}-external.html） */
 function renderExternalModuleHtml(facts: RunReportFacts, ext: ExternalCaseFact): string {
   const total = ext.caseIds.length;
-  const passed = total - ext.failures.length;
+  const passed = total - ext.failures.length - ext.blocked.length;
   const passRate = total > 0 ? `${((passed / total) * 100).toFixed(1)}%` : '—';
   const rows = ext.caseIds.map((id) => {
     const f = ext.failures.find((x) => x.caseId === id);
-    return `<tr><td>${escapeHtml(id)}</td><td>${f ? '<span class="bad">❌ 失败</span>' : '<span class="ok">✅ 通过</span>'}</td><td>${escapeHtml(f ? f.reason.slice(0, 50) : '—')}</td></tr>`;
+    const b = ext.blocked.find((x) => x.caseId === id);
+    const result = f ? '<span class="bad">❌ 失败</span>' : b ? '<span style="color:var(--warn)">⛔ 阻塞</span>' : '<span class="ok">✅ 通过</span>';
+    const reason = f ? f.reason.slice(0, 50) : b ? b.reason.slice(0, 50) : '—';
+    return `<tr><td>${escapeHtml(id)}</td><td>${result}</td><td>${escapeHtml(reason)}</td></tr>`;
   }).join('');
   const body = `
 <h1>模块报告 — ${escapeHtml(ext.platform)}/${escapeHtml(ext.unit)}（外部案例直跑）</h1>
@@ -601,11 +625,11 @@ function renderExternalModuleHtml(facts: RunReportFacts, ext: ExternalCaseFact):
 <div class="stat"><div class="num">${total}</div><div class="lbl">本轮执行</div></div>
 <div class="stat"><div class="num ok">${passed}</div><div class="lbl">通过</div></div>
 <div class="stat"><div class="num bad">${ext.failures.length}</div><div class="lbl">失败</div></div>
-<div class="stat"><div class="num">0</div><div class="lbl">跳过</div></div>
+<div class="stat"><div class="num">${ext.blocked.length}</div><div class="lbl">阻塞</div></div>
 <div class="stat"><div class="num">${passRate}</div><div class="lbl">通过率</div></div>
 <div class="stat"><div class="num">—</div><div class="lbl">AC 覆盖</div></div>
 </div></div>
-<div class="card"><h2>用例明细</h2><table><thead><tr><th>用例 ID</th><th>结果</th><th>失败原因</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+<div class="card"><h2>用例明细</h2><table><thead><tr><th>用例 ID</th><th>结果</th><th>失败/阻塞原因</th></tr></thead><tbody>${rows}</tbody></table></div>`;
   return htmlShell(`模块报告 — ${ext.platform}/${ext.unit}`, body);
 }
 

@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.8.0 (2026-12-09)
+
+### New features (DB state assertion + case-level dependency orchestration)
+
+- **`dbCheck` DB state assertion**: a case declares `dbCheck: { query, expect }`; after the contract execution passes (HTTP ok) the DB state is queried and compared — a failed assertion fails the case. Three honest channels in order: a `database` section in environments/{env}.yaml (mysql/postgres) uses the direct-connect channel (mysql2/pg lazy-loaded, honestly reports the missing driver and suggests npm i); an `exec` command uses the command channel (stdout one record per line, TAB-separated columns); neither → `[SPECTEST_PROMPT]` AI relay for manual confirmation (case becomes skipped, never misjudged as failed). expect supports row count/range, equals column comparison, expectNotExists
+- **`dependsOn` case-level dependency orchestration**: a case declares `dependsOn: [case ID]`; within one execution set cases run in Kahn topological order; self-dependency / missing dependency / cycles are statically blocked and honestly written back to the matrix; a failed/blocked predecessor cascades to block dependents (root cause is the predecessor, not counted as failed — no cascading false failures)
+- **`extract` response extraction + `{{var}}` placeholders**: `extract: { bookingId: "$.data.id" }` extracts by dot path (array index supported); `{{var}}` placeholders in body/query/dbCheck are resolved before the request, missing vars reported honestly
+- Contract execution results and the three-level reports now include the blocked count/reasons and dbChecks DB assertion details (SUMMARY layer-2 row, external-case section, HTML versions; the matrix records the blocked status)
+- External case direct-run (--case-file) gains the same dependsOn/dbCheck/extract powers (blocked cases shown honestly, never misjudged as passed)
+
+### Tests
+
+- 32 new cases — case-topo topology 8 (order / missing dep / self-dep / cycle / cascade / out-of-cycle depending on cycle) + db-check three channels 10 (path extraction / placeholder resolution / direct-connect missing driver / exec TSV / relay / assertion comparison) + schema/environment 5 + step5-execution +2 (database section parsing) + dependency & DB assertion end-to-end 5 (full chain / cascade blocked / dbCheck exec / assertion failure / relay to manual) + report rendering 2 (SUMMARY blocked & DB assertion / external blocked not misjudged); full suite 273 passed + 2 conditional skips
+
 ## 0.7.1 (2026-12-09)
 
 ### Changes (init semantics refactor, aligned with speccore)

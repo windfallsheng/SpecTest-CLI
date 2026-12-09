@@ -77,6 +77,25 @@ export const TestCaseSchema = z.object({
   })).default([]),
   /** 测试数据 */
   testData: z.record(z.string(), z.unknown()).optional(),
+  /** v0.8.0+: 依赖的用例 ID（同一执行集内解析，拓扑序执行） */
+  dependsOn: z.array(z.string().regex(/^TS-/)).default([]),
+  /** v0.8.0+: DB 状态断言（契约执行后查询比对，三层通道：database 直连 / exec 命令 / AI 接力） */
+  dbCheck: z.object({
+    /** 参数化查询（? 占位） */
+    query: z.string().min(1),
+    /** 查询参数（支持 {{var}} 占位，来自 testData.extract 或 testData.body） */
+    params: z.array(z.string()).optional(),
+    expect: z.object({
+      /** 期望行数（精确值或区间） */
+      rows: z.union([z.number().int(), z.object({ min: z.number().int(), max: z.number().int() })]).optional(),
+      /** 第一行各列期望值（按 SELECT 列顺序比较，键名仅作可读标签） */
+      equals: z.record(z.string(), z.unknown()).optional(),
+    }).optional(),
+    /** 断言零行（删除类用例） */
+    expectNotExists: z.boolean().optional(),
+    /** L2 通道：直接执行的外部命令（stdout 每行一条记录，列 TAB 分隔） */
+    exec: z.string().optional(),
+  }).optional(),
   /** 标签 */
   tags: z.array(z.string()).default([]),
   /** 预估执行时间（分钟） */

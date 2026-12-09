@@ -146,6 +146,37 @@ describe('Step5 三层执行链', () => {
       expect(unresolvedVars(env2!.headers)).toHaveLength(1);
     });
 
+    it('database 节解析：mysql 连接 + ${DB_PASSWORD} 占位（v0.8.0+）', () => {
+      const root = fs.mkdtempSync(path.join(os.tmpdir(), 'spectest-db-'));
+      const envDir = path.join(root, '.spectest', 'environments');
+      fs.ensureDirSync(envDir);
+      fs.writeFileSync(path.join(envDir, 'test.yaml'), [
+        'baseUrl: http://localhost:8080',
+        'database:',
+        '  type: mysql',
+        '  host: localhost',
+        '  port: 3306',
+        '  user: root',
+        '  password: ${DB_PASSWORD}',
+        '  name: booking',
+        '',
+      ].join('\n'), 'utf-8');
+
+      process.env.DB_PASSWORD = 'pw123';
+      const env = loadEnvironment(root, 'test');
+      expect(env?.database).toMatchObject({ type: 'mysql', host: 'localhost', port: 3306, name: 'booking' });
+      expect(env?.database?.password).toBe('pw123');
+      delete process.env.DB_PASSWORD;
+    });
+
+    it('database type 非法 → null 报缺（不脑补默认）', () => {
+      const root = fs.mkdtempSync(path.join(os.tmpdir(), 'spectest-db2-'));
+      const envDir = path.join(root, '.spectest', 'environments');
+      fs.ensureDirSync(envDir);
+      fs.writeFileSync(path.join(envDir, 'test.yaml'), 'baseUrl: http://localhost:8080\ndatabase:\n  type: oracle\n', 'utf-8');
+      expect(loadEnvironment(root, 'test')?.database).toBeNull();
+    });
+
     it('无环境配置 → null（报缺不脑补）', () => {
       const root = fs.mkdtempSync(path.join(os.tmpdir(), 'spectest-noenv-'));
       expect(loadEnvironment(root, 'test')).toBeNull();

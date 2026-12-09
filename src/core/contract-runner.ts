@@ -4,6 +4,8 @@ import yaml from 'js-yaml';
 import { TestCaseSchema } from './schemas/test-case.schema.js';
 import { loadAllMatrices, updateCaseResult, getUnitSuitesDir } from './trace-matrix.js';
 import { loadEnvironment, unresolvedVars, type TestEnvironment } from './environment.js';
+import { topoSort } from './case-topo.js';
+import { runDbCheck, extractByPath, type DbCheckSpec } from './db-check.js';
 
 /**
  * contract-runner.ts —— 契约执行器（SpecTest 唯一「真能自己跑」的层）
@@ -51,6 +53,11 @@ export interface ContractRunResult {
   skippedReasons: string[];
   /** 经历重试的用例数（失败后重试成功/仍失败都计入） */
   retried: number;
+  /** v0.8.0+: 依赖阻塞数（依赖缺失/环/前置失败级联；不计 failed，根因是前置） */
+  blocked: number;
+  blockedReasons: string[];
+  /** v0.8.0+: DB 断言明细（caseId → 是否通过） */
+  dbChecks: { caseId: string; passed: boolean }[];
 }
 
 export interface ExecutableCase {
@@ -66,6 +73,12 @@ export interface ExecutableCase {
     body?: Record<string, unknown>;
     expectStatus: number;
   };
+  /** v0.8.0+: 响应提取路径（变量名 → 点路径，如 bookingId: "$.data.id"） */
+  extract?: Record<string, string>;
+  /** v0.8.0+: DB 状态断言（HTTP 通过后执行，三层通道） */
+  dbCheck?: DbCheckSpec;
+  /** v0.8.0+: 依赖的用例 ID（同一执行集内拓扑序执行） */
+  dependsOn?: string[];
 }
 
 /**
@@ -84,6 +97,9 @@ export async function runContractTests(options: ContractRunOptions): Promise<Con
     skipped: 0,
     skippedReasons: [],
     retried: 0,
+    blocked: 0,
+    blockedReasons: [],
+    dbChecks: [],
   };
 
   if (!environment) {
@@ -120,25 +136,82 @@ export async function runContractTests(options: ContractRunOptions): Promise<Con
     });
   result.total = cases.length;
 
+  // v0.8.0+: 依赖拓扑编排（有 dependsOn 声明才启用；静态阻塞如实回填矩阵）
+  const execution = topoSort(cases.map((tc) => ({ id: tc.caseId, deps: tc.dependsOn ?? [], case: tc })));
+  for (const b of execution.blocked) {
+    result.blocked++;
+    result.blockedReasons.push(`${b.item.case.caseId}: ${b.reason}`);
+    if (options.externalCases === undefined) {
+      updateCaseResult(
+        projectRoot, iteration, b.item.case.platform, b.item.case.unitSlug, b.item.case.caseId,
+        'blocked', b.reason
+      );
+    }
+  }
+
+  const outcomes = new Map<string, 'passed' | 'failed' | 'blocked'>();
   const maxAttempts = Math.max(1, 1 + (options.retry ?? 0));
-  for (const tc of cases) {
+  for (const entry of execution.order) {
+    const tc = entry.case;
+    // 运行时级联：前置失败/阻塞 → 级联阻塞（根因是前置，不误报成片失败）
+    const badDep = (tc.dependsOn ?? []).find((d) => outcomes.get(d) === 'failed' || outcomes.get(d) === 'blocked');
+    if (badDep) {
+      const reason = `前置用例 ${badDep} ${outcomes.get(badDep)} → 级联阻塞`;
+      result.blocked++;
+      result.blockedReasons.push(`${tc.caseId}: ${reason}`);
+      outcomes.set(tc.caseId, 'blocked');
+      if (options.externalCases === undefined) {
+        updateCaseResult(projectRoot, iteration, tc.platform, tc.unitSlug, tc.caseId, 'blocked', reason);
+      }
+      continue;
+    }
+
     // 失败重试：最终结果以最后一次执行判定为准，重试期间不写中间态（矩阵只记终局）
     let outcome = await executeOne(tc, environment);
     for (let attempt = 2; attempt <= maxAttempts && !outcome.passed; attempt++) {
       result.retried++;
       const retryOutcome = await executeOne(tc, environment);
       if (retryOutcome.passed) {
-        outcome = { passed: true, reason: `重试第 ${attempt} 次通过：${retryOutcome.reason}` };
+        outcome = { passed: true, reason: `重试第 ${attempt} 次通过：${retryOutcome.reason}`, body: retryOutcome.body };
       } else {
         outcome = { passed: false, reason: `重试 ${maxAttempts - 1} 次后仍失败：${retryOutcome.reason}` };
       }
     }
+
+    // v0.8.0+: DB 状态断言（HTTP 通过才执行；驱动缺失/需人工 → skipped，不误判失败）
+    if (outcome.passed && tc.dbCheck) {
+      const vars: Record<string, unknown> = { ...(tc.testData.body ?? {}) };
+      if (tc.extract) {
+        for (const [name, p] of Object.entries(tc.extract)) {
+          const v = extractByPath(outcome.body, p);
+          if (v !== undefined) vars[name] = v;
+        }
+      }
+      const db = await runDbCheck(tc.dbCheck, vars, environment.database ?? null);
+      result.dbChecks.push({ caseId: tc.caseId, passed: db.passed });
+      if (db.missingDriver) {
+        result.skipped++;
+        result.skippedReasons.push(`${tc.caseId}: ${db.missingDriver}`);
+        outcome = { passed: true, reason: `${outcome.reason}；DB 断言报缺（${db.missingDriver}）` };
+      } else if (db.relay) {
+        result.skipped++;
+        result.skippedReasons.push(`${tc.caseId}: DB 断言需人工确认`);
+        console.log(`[SPECTEST_PROMPT] ${tc.caseId} DB 断言接力：\n${db.relay}`);
+        outcome = { passed: true, reason: `${outcome.reason}；DB 断言转人工确认（见 [SPECTEST_PROMPT]）` };
+      } else if (!db.passed) {
+        outcome = { passed: false, reason: `${outcome.reason}；${db.reason}` };
+      } else {
+        outcome = { passed: true, reason: `${outcome.reason}；${db.reason}` };
+      }
+    }
+
     if (outcome.passed) {
       result.passed++;
     } else {
       result.failed++;
       result.failures.push({ caseId: tc.caseId, reason: outcome.reason });
     }
+    outcomes.set(tc.caseId, outcome.passed ? 'passed' : 'failed');
     // 结果归一回填矩阵（矩阵是唯一事实；外部用例直跑不污染项目矩阵）
     if (options.externalCases === undefined) {
       updateCaseResult(
@@ -215,6 +288,9 @@ function collectExecutableCases(
             body: (td.body as Record<string, unknown>) ?? undefined,
             expectStatus: typeof td.expectStatus === 'number' ? td.expectStatus : 200,
           },
+          extract: (td.extract as Record<string, string>) ?? undefined,
+          dbCheck: (parsed.data.dbCheck ?? undefined) as DbCheckSpec | undefined,
+          dependsOn: parsed.data.dependsOn,
         });
       }
     }
@@ -269,11 +345,12 @@ async function probeDeployment(environment: TestEnvironment): Promise<string | n
 async function executeOne(
   tc: ExecutableCase,
   environment: TestEnvironment
-): Promise<{ passed: boolean; reason: string }> {
+): Promise<{ passed: boolean; reason: string; body?: unknown }> {
   const url = `${environment.baseUrl.replace(/\/+$/, '')}${tc.testData.path}`;
   const started = Date.now();
 
   let response: { status: number };
+  let resBody: unknown;
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), environment.timeoutMs);
@@ -287,6 +364,11 @@ async function executeOne(
     });
     clearTimeout(timer);
     response = { status: res.status };
+    // v0.8.0+: 解析响应体（extract 提取源；mock/非 JSON 时保底 undefined，不误判请求失败）
+    try {
+      const r = res as unknown as { json?: () => Promise<unknown> };
+      if (typeof r.json === 'function') resBody = await r.json();
+    } catch { resBody = undefined; }
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     return {
@@ -297,7 +379,7 @@ async function executeOne(
 
   const durationMs = Date.now() - started;
   if (response.status === tc.testData.expectStatus) {
-    return { passed: true, reason: `HTTP ${response.status}（${durationMs}ms）符合契约期望` };
+    return { passed: true, reason: `HTTP ${response.status}（${durationMs}ms）符合契约期望`, body: resBody };
   }
   return {
     passed: false,

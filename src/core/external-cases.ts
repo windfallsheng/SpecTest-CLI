@@ -13,6 +13,7 @@ import yaml from 'js-yaml';
 import { TestCaseSchema } from './schemas/test-case.schema.js';
 import { loadAllMatrices, scanGlobalCaseIds } from './trace-matrix.js';
 import type { ExecutableCase } from './contract-runner.js';
+import type { DbCheckSpec } from './db-check.js';
 
 export interface ExternalCaseLoadResult {
   /** 挂载端（--platform 显式 > 用例 ID 提取） */
@@ -23,9 +24,9 @@ export interface ExternalCaseLoadResult {
   cases: ExecutableCase[];
 }
 
-/** ID 提取端/单元：TS-{端}-{单元}-{类型}-AC-{编号}（端名可含连字符，如 h5-mobile——用矩阵组合消歧） */
+/** ID 提取端/单元：TS-{端}-{单元}-{类型}-AC-{编号} / api 类型 TS-{端}-{单元}-api-EP-{编号}（端名可含连字符，如 h5-mobile——用矩阵组合消歧） */
 function parseId(id: string, matrices: { platform: string; unitSlug: string }[]): { platform: string; unit: string } | null {
-  const m = /^TS-(.+)-[a-z]+-AC-\d+$/i.exec(id);
+  const m = /^TS-(.+)-[a-z]+-(?:AC|EP)-\d+$/i.exec(id);
   if (!m) return null;
   const mid = m[1]; // {端}-{单元}
   // 项目矩阵反查优先（端名可含连字符的唯一可靠边界）
@@ -105,6 +106,10 @@ export function loadExternalCases(projectRoot: string, caseFile: string, platfor
         body: (td.body as Record<string, unknown>) ?? undefined,
         expectStatus: typeof td.expectStatus === 'number' ? td.expectStatus : 200,
       },
+      // v0.8.0+: 依赖编排 + DB 断言透传（外部用例同样享有拓扑执行与后置断言）
+      extract: (td.extract as Record<string, string>) ?? undefined,
+      dbCheck: (tc.dbCheck ?? undefined) as DbCheckSpec | undefined,
+      dependsOn: tc.dependsOn,
     });
   }
   return { platform: platform ?? cases[0].platform, unit: cases[0].unit, cases };

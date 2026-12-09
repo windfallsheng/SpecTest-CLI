@@ -291,6 +291,7 @@ function generateEndpointTests(
         { step: 3, action: '验证响应数据', expected: '返回数据与请求一致' },
       ],
       tags: ['api', taskId, 'happy-path'],
+      dependsOn: [],
       createdAt: now,
       updatedAt: now,
     });
@@ -320,6 +321,7 @@ function generateEndpointTests(
           { step: 3, action: '验证系统状态未变更', expected: '数据未被错误修改' },
         ],
         tags: ['api', taskId, 'validation', 'error'],
+      dependsOn: [],
         createdAt: now,
         updatedAt: now,
       });
@@ -348,6 +350,7 @@ function generateEndpointTests(
           { step: 2, action: '验证错误响应', expected: `错误信息提示 ${fieldName} 类型不匹配` },
         ],
         tags: ['api', taskId, 'validation', 'type-check'],
+      dependsOn: [],
         createdAt: now,
         updatedAt: now,
       });
@@ -374,6 +377,7 @@ function generateEndpointTests(
             { step: 2, action: '验证错误响应', expected: `错误信息提示 ${fieldName} 不能小于 ${min}` },
           ],
           tags: ['api', taskId, 'boundary'],
+      dependsOn: [],
           createdAt: now,
           updatedAt: now,
         });
@@ -400,6 +404,7 @@ function generateEndpointTests(
         { step: 2, action: '验证错误响应', expected: '返回友好的 404 错误信息' },
       ],
       tags: ['api', taskId, 'error', '404'],
+      dependsOn: [],
       createdAt: now,
       updatedAt: now,
     });
