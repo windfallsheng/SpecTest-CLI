@@ -7,7 +7,7 @@ import fs from 'fs-extra';
  * TEST_HANDOFF.md（SpecCore done 收尾确定性生成）五节解析：
  *   一、交付物清单（1.2 用例规格表：单元 × 端 × TEST.md/UI_SPEC.md relPath）
  *   二、用例执行状态（TC-XXX 核对闸：任务 × 端 × ✅/❌/⚠️ 计数）
- *   三、部署环境（不解析，环境以 .speccore/environments 为权威）
+ *   三、部署环境（v0.5.1+ 解析：部署状态声明 + 目标环境锚定；base_url 仍以 .spectest/environments 为权威）
  *   四、待补充清单（pending_fixes：- [ ] 项）
  *   五、SpecTest 接棒指引（不解析，本文档即为该指引的消费实现）
  *
@@ -16,6 +16,16 @@ import fs from 'fs-extra';
  *   - 清单声明了 (单元, 端) 但无 TEST.md → 视为缺口，命令层报缺
  *   - 解析只认结构，不认内容猜测：格式不符即抛错
  */
+
+/** 清单第三节声明的部署状态（SpecCore done 读 deploy-manifest.json 落清单） */
+export interface HandoffDeploy {
+  /** 部署环境名（如 staging） */
+  env: string;
+  /** 部署时间（ISO 时间戳） */
+  time: string;
+  /** 各端部署版本（可核对「测的代码 = 部署的代码」） */
+  platforms: { name: string; type: string; branch: string; commit: string }[];
+}
 
 /** 清单 1.2 表解析出的「单元 × 端」规格对 */
 export interface HandoffSpecPair {
@@ -52,6 +62,12 @@ export interface ParsedHandoff {
   versionStamp: string;
   /** 清单所在目录（绝对路径）——specDir 基准（copy 模式交付物已复制至此） */
   manifestDir: string;
+  /** v0.5.1+: 清单声明的 SpecTest 工作区（绝对路径；未定位为 null） */
+  spectestDir: string | null;
+  /** v0.5.1+: 清单第三节声明的部署状态（部署未就绪/未声明为 null） */
+  deploy: HandoffDeploy | null;
+  /** v0.5.1+: 目标测试环境（头部「目标测试环境」/三节锚定声明；未声明 null） */
+  testEnv: string | null;
   specPairs: HandoffSpecPair[];
   caseRows: HandoffCaseRow[];
   /** 待补充项（- [ ] 未勾选） */
@@ -83,15 +99,22 @@ export function readHandoffManifest(manifestPath: string): ParsedHandoff {
   const titleM = title.match(/^#\s+测试交接清单\s*[—–-]\s*(.+?)\s*$/);
   const iteration = titleM ? titleM[1].trim() : '';
 
-  // ── 元信息：模式 / 版本戳 ──
+  // ── 元信息：模式 / 版本戳 / SpecTest 工作区 ──
   let mode: ParsedHandoff['mode'] = 'reference';
   let versionStamp = '';
+  let spectestDir: string | null = null;
   for (const l of lines) {
     if (!l.startsWith('>')) continue;
     const mM = l.match(/交接模式:\s*(reference|copy)/);
     if (mM) mode = mM[1] as ParsedHandoff['mode'];
     const vM = l.match(/来源版本:\s*([^|]+?)\s*(?:\||$)/);
     if (vM && !versionStamp) versionStamp = vM[1].trim();
+    // v0.5.1+: 头部元信息「SpecTest 工作区: <绝对路径>」；「未定位」或缺失 → null
+    const sM = l.match(/SpecTest\s*工作区:\s*(.+?)\s*$/);
+    if (sM && spectestDir === null) {
+      const v = sM[1].trim();
+      spectestDir = v && v !== '未定位' ? v : null;
+    }
   }
 
   // ── 1.2 用例规格表 ──
@@ -103,11 +126,17 @@ export function readHandoffManifest(manifestPath: string): ParsedHandoff {
   // ── 四、待补充清单 ──
   const pendingFixes = parsePendingSection(lines);
 
+  // ── 三、部署环境（v0.5.1+: 部署状态声明 + 目标环境锚定）──
+  const { deploy, testEnv } = parseDeploySection(lines);
+
   return {
     iteration,
     mode,
     versionStamp,
     manifestDir: path.dirname(abs),
+    spectestDir,
+    deploy,
+    testEnv,
     specPairs,
     caseRows,
     pendingFixes,
@@ -211,6 +240,56 @@ function parsePendingSection(lines: string[]): string[] {
     if (!/^-\s*\[[xX]\]/.test(line)) pending.push(m[1]);
   }
   return pending;
+}
+
+/**
+ * 解析三节：部署状态声明（v0.5.1+）。
+ * SpecCore done 生成清单时读 .speccore/local/deploy-manifest.json：
+ *   - 已部署：`> ✅ 部署已就绪: env `staging` | 部署时间: ...` + 各端版本表
+ *   - 未部署：`> ⚠️ 未发现部署记录...`（deploy 为 null，报缺不脑补）
+ * 目标环境：头部「目标测试环境」声明优先，三节「执行环境已锚定」兜底。
+ */
+function parseDeploySection(lines: string[]): { deploy: HandoffDeploy | null; testEnv: string | null } {
+  let deploy: HandoffDeploy | null = null;
+  let testEnv: string | null = null;
+
+  const start = lines.findIndex((l) => /^##\s+三、部署环境/.test(l));
+  if (start >= 0) {
+    for (let i = start + 1; i < lines.length; i++) {
+      const line = lines[i];
+      if (/^##\s+四、/.test(line)) break;
+      const t = line.trim();
+      const dM = t.match(/^>\s*✅\s*部署已就绪:\s*env\s*`([^`]+)`\s*\|\s*部署时间:\s*(.+?)\s*$/);
+      if (dM) {
+        deploy = { env: dM[1], time: dM[2], platforms: [] };
+        continue;
+      }
+      if (deploy) {
+        // 各端部署版本表：> | 端 | 类型 | 分支 | commit |
+        const pM = t.match(/^>\s*\|\s*([^|]+?)\s*\|\s*([^|]+?)\s*\|\s*([^|]+?)\s*\|\s*([^|]+?)\s*\|\s*$/);
+        if (pM && pM[1].trim() !== '端' && !pM[1].includes('---')) {
+          deploy.platforms.push({ name: pM[1].trim(), type: pM[2].trim(), branch: pM[3].trim(), commit: pM[4].trim() });
+        }
+      }
+      const aM = t.match(/执行环境已锚定:\s*`--env\s+([^`]+)`/);
+      if (aM) {
+        const v = aM[1].trim();
+        if (v && v !== '<env>' && testEnv === null) testEnv = v;
+      }
+    }
+  }
+
+  // 头部「目标测试环境: xxx」声明优先（配置 test_env）
+  for (const l of lines) {
+    if (!l.startsWith('>')) continue;
+    const eM = l.match(/目标测试环境:\s*([^|]+?)\s*(?:\||$)/);
+    if (eM && eM[1].trim()) {
+      testEnv = eM[1].trim();
+      break;
+    }
+  }
+
+  return { deploy, testEnv };
 }
 
 /** 提取 markdown 链接 href（无链接返回 null） */

@@ -5,7 +5,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import fs from 'fs-extra';
 import os from 'os';
 import path from 'path';
-import { createToolIntegrations } from '../../src/commands/init.js';
+import { createToolIntegrations, writeRegistryEntry } from '../../src/commands/init.js';
 
 /** 6 个生成 commands/ 的工具目录（qoder 走 .agents/skills 通用目录 + .qoder/rules） */
 const TOOL_DIRS = ['.claude', '.codebuddy', '.cursor', '.trae', '.trae-cn', '.windsurf'];
@@ -85,5 +85,37 @@ describe('createToolIntegrations（Skill/命令文件部署）', () => {
     }
     expect(fs.existsSync(path.join(tmpDir, '.qoder', 'rules', 'spectest.md'))).toBe(false);
     expect(result.skills).toBeGreaterThanOrEqual(17);
+  });
+});
+
+describe('writeRegistryEntry 全局注册表（v0.5.1+）', () => {
+  let tmpDir: string;
+
+  beforeEach(() => {
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'spectest-registry-'));
+  });
+
+  afterEach(() => {
+    fs.removeSync(tmpDir);
+  });
+
+  it('登记映射：SpecCore 项目绝对路径 → SpecTest 工作区（写入注册表文件）', () => {
+    const regPath = path.join(tmpDir, 'projects.json');
+    const entry = writeRegistryEntry('/workspace/order-system', '/workspace/order-system-test', regPath);
+    expect(entry.specCoreDir).toBe('/workspace/order-system');
+    expect(entry.spectestDir).toBe('/workspace/order-system-test');
+    const registry = fs.readJsonSync(regPath) as Record<string, string>;
+    expect(registry['/workspace/order-system']).toBe('/workspace/order-system-test');
+  });
+
+  it('幂等覆盖：同 key 更新，其他项目条目保留', () => {
+    const regPath = path.join(tmpDir, 'projects.json');
+    writeRegistryEntry('/ws/a', '/ws/a-test', regPath);
+    writeRegistryEntry('/ws/b', '/ws/b-test', regPath);
+    // 覆盖 a 的映射，b 保留
+    writeRegistryEntry('/ws/a', '/ws/a-test-v2', regPath);
+    const registry = fs.readJsonSync(regPath) as Record<string, string>;
+    expect(registry['/ws/a']).toBe('/ws/a-test-v2');
+    expect(registry['/ws/b']).toBe('/ws/b-test');
   });
 });

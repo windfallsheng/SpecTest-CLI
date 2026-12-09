@@ -1,5 +1,6 @@
 import { Spinner, logger } from '../utils/logger.js';
 import { ensureProjectRoot, loadContext, updateContext } from '../core/context.js';
+import { loadConfig, saveConfig } from '../core/config.js';
 import { prebuildSuites, type TestTypeName, type SkeletonOptions } from '../core/suite-skeleton.js';
 import { buildGenRelayPrompt, type HandoffRelayContext } from '../core/relay-prompt.js';
 import { applyGeneratedCases } from '../core/suite-apply.js';
@@ -18,6 +19,8 @@ export interface GenOptions {
   specDir?: string;
   /** SpecCore 交接清单（TEST_HANDOFF.md）：期次/范围/specDir 由清单权威声明 */
   handoff?: string;
+  /** v0.5.1+: SpecTest 工作区目录（免 cd 执行：在 SpecCore 目录里也能一条命令带两路径） */
+  projectDir?: string;
 }
 
 /**
@@ -32,7 +35,8 @@ export interface GenOptions {
  *   → 用例执行状态（✅/❌/⚠️）回流接力 prompt（失败任务回归重点）。
  */
 export async function genCommand(options: GenOptions): Promise<void> {
-  const projectRoot = ensureProjectRoot();
+  // v0.5.1+: --project-dir 指定 SpecTest 工作区（免 cd；默认向上找 .spectest）
+  const projectRoot = options.projectDir ? path.resolve(options.projectDir) : ensureProjectRoot();
   const context = loadContext(projectRoot);
 
   // ── 交接清单通道：SpecCore TEST_HANDOFF.md（范围/期次/specDir 权威声明）──
@@ -43,6 +47,28 @@ export async function genCommand(options: GenOptions): Promise<void> {
     } catch (error) {
       logger.error(`交接清单读取失败：${error instanceof Error ? error.message : error}`);
       process.exit(1);
+    }
+    // v0.5.1+: 反向校验——清单声明的工作区与当前不一致时 warn（防止切错工作区）
+    if (handoff.spectestDir && path.resolve(handoff.spectestDir) !== projectRoot) {
+      logger.warn(`⚠️ 交接清单声明 SpecTest 工作区: ${handoff.spectestDir}`);
+      logger.warn(`   当前执行目录: ${projectRoot}——如不符请确认（或加 --project-dir 指定）`);
+    }
+    // v0.5.1+: 部署状态提示（清单第三节声明；未部署不阻断 gen——用例基于规格，执行阶段才校验）
+    if (handoff.deploy) {
+      logger.info(`✅ 交接清单声明部署已就绪: env ${handoff.deploy.env} | 部署时间: ${handoff.deploy.time}`);
+    } else {
+      logger.warn('⚠️ 交接清单未发现部署记录——契约测试（真 HTTP）需先完成部署（speccore deploy）；纯框架测试可跳过');
+    }
+    // v0.5.1+: 环境锚定——清单声明的目标环境写入 pipeline.defaultEnv（run 免传 --env）
+    if (handoff.testEnv) {
+      const cfg = loadConfig(projectRoot);
+      if (cfg.pipeline.defaultEnv !== handoff.testEnv) {
+        cfg.pipeline.defaultEnv = handoff.testEnv;
+        saveConfig(projectRoot, cfg);
+        logger.info(`🎯 目标测试环境已锚定: pipeline.defaultEnv → ${handoff.testEnv}（清单声明，run 免传 --env）`);
+      } else {
+        logger.info(`🎯 目标测试环境已锚定: ${handoff.testEnv}（清单声明）`);
+      }
     }
   }
 
@@ -158,7 +184,7 @@ export async function genCommand(options: GenOptions): Promise<void> {
   }
 
   // 更新上下文
-  updateContext({ currentIteration: iteration, lastAction: `gen:${iteration}` });
+  updateContext({ currentIteration: iteration, lastAction: `gen:${iteration}` }, projectRoot);
 
   // 全部复用：用例资产已在全量层，无需 AI 接力（增量终态）
   if (toRelay.length === 0) {
@@ -241,5 +267,5 @@ function displayApplyResult(projectRoot: string, iteration: string, result: {
   }
 
   logger.success('✅ 骨架完成度 100%：所有 AC 均有用例证明，矩阵与索引已更新');
-  updateContext({ lastAction: `apply:${iteration}` });
+  updateContext({ lastAction: `apply:${iteration}` }, projectRoot);
 }

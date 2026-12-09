@@ -23,6 +23,8 @@ export interface RunOptions {
   case?: string;
   /** 失败重试次数（契约层，默认 0） */
   retry?: string;
+  /** v0.5.1+: 部署就绪严格模式——契约层 baseUrl 不可达直接判失败（默认报缺跳过，不误报用例失败） */
+  strictDeploy?: boolean;
   /** 人机交互模式（--pipeline 时生效，缺省取 config.pipeline.interactive） */
   interactive?: boolean;
   /** 附加参数透传宿主框架 */
@@ -168,13 +170,19 @@ async function runPipeline(
       priority: options.priority,
       caseIds,
       retry,
+      strictDeploy: options.strictDeploy,
     });
-    const executed = entries.filter((e) => e.result.total > 0);
+    const executed = entries.filter((e) => e.result.total > 0 || e.result.failures.length > 0);
     if (executed.length > 0) {
       console.log('┌─ 层 2/3 契约执行 ─────────────────────────┐');
       for (const e of executed) {
         const c = e.result;
-        console.log(`│  环境 ${e.env}：${c.passed}/${c.total}  通过，${c.failed} 失败`.padEnd(42) + '│');
+        // v0.5.1+: 严格模式部署未就绪（total=0 但 failures 含 deploy-probe）如实呈现
+        const deployProbeFail = c.failures.find((f) => f.caseId === '(deploy-probe)');
+        const line = deployProbeFail
+          ? `│  环境 ${e.env}：部署未就绪（严格模式判失败）`.padEnd(42) + '│'
+          : `│  环境 ${e.env}：${c.passed}/${c.total}  通过，${c.failed} 失败`.padEnd(42) + '│';
+        console.log(line);
       }
       console.log('└───────────────────────────────────────────┘');
       const totalFailed = executed.reduce((s, e) => s + e.result.failed, 0);

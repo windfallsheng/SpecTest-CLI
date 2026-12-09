@@ -23,6 +23,8 @@ export interface InitOptions {
   tools?: string;
   /** 增量升级项目 Skill/命令文件（不重置配置，不重建目录） */
   update?: boolean;
+  /** v0.5.1+: 登记全局注册表（SpecCore 项目绝对路径 → 本 SpecTest 工作区），多项目交接定位 */
+  register?: string;
 }
 
 /**
@@ -32,6 +34,14 @@ export interface InitOptions {
 export async function initCommand(options: InitOptions): Promise<void> {
   const projectRoot = findProjectRoot() || process.cwd();
   const spectestDir = path.join(projectRoot, '.spectest');
+
+  // v0.5.1+: --register 登记全局注册表（不初始化；供 Speccore done 三层解析兜底）
+  if (options.register) {
+    const entry = writeRegistryEntry(options.register, projectRoot);
+    logger.info(`📇 已登记 SpecTest 工作区映射: ${entry.specCoreDir} → ${entry.spectestDir}`);
+    logger.info('   Speccore done 生成交接清单时将在三层解析（配置/约定/注册表）中命中本工作区。');
+    return;
+  }
 
   // --update：增量升级 Skill/命令文件（不重置配置，不重建目录）
   if (options.update) {
@@ -298,6 +308,34 @@ export interface ToolIntegrationResult {
  * 2. templates/slash-commands/test-*.md → 各指定工具的 commands/ 目录
  * 3. qoder 特例：不写 .qoder/commands（Qoder 原生支持 .agents/skills 标准目录），写 .qoder/rules/spectest.md
  */
+/** 全局注册表路径（SpecCore 项目根 → SpecTest 工作区；SpecCore resolveSpectestDir 消费） */
+export const REGISTRY_PATH = path.join(require('os').homedir(), '.spectest', 'projects.json');
+
+/**
+ * v0.5.1+: 登记 SpecCore 项目 → SpecTest 工作区映射到全局注册表。
+ * 幂等：同 key 覆盖更新；其他项目条目保留。
+ */
+export function writeRegistryEntry(
+  specCoreDir: string,
+  spectestDir: string,
+  registryPath: string = REGISTRY_PATH,
+): { specCoreDir: string; spectestDir: string } {
+  const specCoreAbs = path.resolve(specCoreDir);
+  const spectestAbs = path.resolve(spectestDir);
+  let registry: Record<string, string> = {};
+  if (fs.existsSync(registryPath)) {
+    try {
+      registry = fs.readJsonSync(registryPath) as Record<string, string>;
+    } catch {
+      registry = {}; // 注册表损坏则重建
+    }
+  }
+  registry[specCoreAbs] = spectestAbs;
+  fs.ensureDirSync(path.dirname(registryPath));
+  fs.writeJsonSync(registryPath, registry, { spaces: 2 });
+  return { specCoreDir: specCoreAbs, spectestDir: spectestAbs };
+}
+
 export function createToolIntegrations(projectRoot: string, toolFilter?: string): ToolIntegrationResult {
   const filter = toolFilter ? toolFilter.split(',').map(t => t.trim()) : null;
 

@@ -9,15 +9,38 @@ function buildManifest(opts: {
   mode?: 'reference' | 'copy';
   extraSpecRow?: string;
   pending?: string[];
+  /** v0.5.1+: 头部元信息「SpecTest 工作区」值（undefined=不注入该字段） */
+  spectestDir?: string;
+  /** v0.5.1+: 部署状态（undefined=未部署块） */
+  deploy?: { env: string; time: string; platforms: { name: string; type: string; branch: string; commit: string }[] };
+  /** v0.5.1+: 目标测试环境（undefined=未锚定） */
+  testEnv?: string;
 } = {}): string {
   const extraRow = opts.extraSpecRow ?? '';
+  const spectestMeta = opts.spectestDir !== undefined ? `  |  SpecTest 工作区: ${opts.spectestDir}` : '';
+  const deployBlock = opts.deploy
+    ? [
+        `> ✅ 部署已就绪: env \`${opts.deploy.env}\` | 部署时间: ${opts.deploy.time}`,
+        '> 各端部署版本（可核对「测的代码 = 部署的代码」）：',
+        '>',
+        '> | 端 | 类型 | 分支 | commit |',
+        '> |:---|:---|:---|:---|',
+        ...opts.deploy.platforms.map((p) => `> | ${p.name} | ${p.type} | ${p.branch} | ${p.commit} |`),
+      ]
+    : [
+        '> ⚠️ 未发现部署记录（`.speccore/local/deploy-manifest.json` 缺失）。',
+        '> 契约测试（真 HTTP 打 base_url）依赖已部署服务：请先 `speccore deploy --env <env>` 后重跑 `speccore done` 刷新清单。',
+        '> 纯框架测试（调度项目自带 vitest/pytest/playwright 等）不依赖部署，可跳过此检查。',
+      ];
+  const envAnchor = `SpecTest 执行环境已锚定: \`--env ${opts.testEnv ?? '<env>'}\`${opts.testEnv ? '' : '（环境按实际）'}；账号明文按 \`\${ENV_VAR}\` 引用从环境变量获取。`;
   const pendingLines = (opts.pending ?? ['Task-001 无任何端级规格目录（analyze 未落盘端级 SPEC）'])
     .map((p) => `- [ ] ${p}`)
     .join('\n');
   return [
     '# 测试交接清单 — Q1',
     '',
-    `> 生成时间: 2026-12-08 10:00:00  |  来源版本: v8.3.404  |  生成工具: speccore  |  交接模式: ${opts.mode ?? 'reference'}（${opts.mode === 'copy' ? '已复制交付物' : '路径引用'}）`,
+    `> 生成时间: 2026-12-08 10:00:00  |  来源版本: v8.3.404  |  生成工具: speccore  |  交接模式: ${opts.mode ?? 'reference'}（${opts.mode === 'copy' ? '已复制交付物' : '路径引用'}）${spectestMeta}`,
+    `> 部署状态: ${opts.deploy ? `已就绪(${opts.deploy.env})` : '未部署'}${opts.testEnv ? `  |  目标测试环境: ${opts.testEnv}` : ''}`,
     '',
     '> 本清单由 SpecCore 开发流水线收尾时确定性生成，供 SpecTest gen 阶段直接读取——',
     '',
@@ -46,7 +69,9 @@ function buildManifest(opts: {
     '',
     '## 三、部署环境',
     '',
+    ...deployBlock,
     '测试执行地址与账号以环境配置为权威源：`.speccore/environments/{env}.yaml` 的 `tests.base_urls` / `tests.accounts`。',
+    envAnchor,
     '',
     '## 四、待补充清单（pending_fixes）',
     '',
@@ -135,6 +160,73 @@ describe('readHandoffManifest 五节解析', () => {
 
     const parsed = readHandoffManifest(manifestPath);
     expect(parsed.pendingFixes).toHaveLength(0);
+  });
+
+  it('v0.5.1: 头部元信息带 SpecTest 工作区 → 解析为绝对路径', () => {
+    fs.writeFileSync(
+      manifestPath,
+      buildManifest({ spectestDir: '/workspace/order-system-test' }),
+      'utf-8'
+    );
+    const parsed = readHandoffManifest(manifestPath);
+    expect(parsed.spectestDir).toBe('/workspace/order-system-test');
+  });
+
+  it('v0.5.1: 头部元信息「未定位」→ spectestDir 为 null', () => {
+    fs.writeFileSync(manifestPath, buildManifest({ spectestDir: '未定位' }), 'utf-8');
+    const parsed = readHandoffManifest(manifestPath);
+    expect(parsed.spectestDir).toBeNull();
+  });
+
+  it('v0.5.1: 头部无工作区字段（旧版清单）→ spectestDir 为 null', () => {
+    fs.writeFileSync(manifestPath, buildManifest(), 'utf-8');
+    const parsed = readHandoffManifest(manifestPath);
+    expect(parsed.spectestDir).toBeNull();
+  });
+
+  it('v0.5.1: 第三节部署已就绪 → deploy 解析（env/time/各端 commit）+ testEnv 锚定', () => {
+    fs.writeFileSync(
+      manifestPath,
+      buildManifest({
+        deploy: {
+          env: 'staging',
+          time: '2026-12-08T10:00:00.000Z',
+          platforms: [
+            { name: 'admin-web', type: 'static', branch: 'staging', commit: 'abc123' },
+            { name: 'booking-service', type: 'docker', branch: 'staging', commit: 'def456' },
+          ],
+        },
+        testEnv: 'staging',
+      }),
+      'utf-8'
+    );
+    const parsed = readHandoffManifest(manifestPath);
+    expect(parsed.deploy?.env).toBe('staging');
+    expect(parsed.deploy?.time).toBe('2026-12-08T10:00:00.000Z');
+    expect(parsed.deploy?.platforms).toHaveLength(2);
+    expect(parsed.deploy?.platforms[0].commit).toBe('abc123');
+    expect(parsed.testEnv).toBe('staging');
+  });
+
+  it('v0.5.1: 未部署清单 → deploy 为 null、testEnv 为 null（报缺不脑补）', () => {
+    fs.writeFileSync(manifestPath, buildManifest(), 'utf-8');
+    const parsed = readHandoffManifest(manifestPath);
+    expect(parsed.deploy).toBeNull();
+    expect(parsed.testEnv).toBeNull();
+  });
+
+  it('v0.5.1: 头部「目标测试环境」声明优先于三节锚定', () => {
+    fs.writeFileSync(
+      manifestPath,
+      buildManifest({
+        deploy: { env: 'staging', time: '2026-12-08T10:00:00.000Z', platforms: [] },
+        testEnv: 'uat',
+      }),
+      'utf-8'
+    );
+    const parsed = readHandoffManifest(manifestPath);
+    expect(parsed.deploy?.env).toBe('staging');
+    expect(parsed.testEnv).toBe('uat');
   });
 });
 

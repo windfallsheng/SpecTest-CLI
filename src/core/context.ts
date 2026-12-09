@@ -116,8 +116,8 @@ export function saveContext(context: TestContext): void {
 /**
  * 更新测试上下文
  */
-export function updateContext(updates: Partial<TestContext>): TestContext {
-  const context = loadContext();
+export function updateContext(updates: Partial<TestContext>, projectRoot?: string): TestContext {
+  const context = loadContext(projectRoot);
   const updated = { ...context, ...updates };
   saveContext(updated);
   return updated;

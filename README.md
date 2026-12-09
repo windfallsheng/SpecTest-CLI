@@ -41,6 +41,9 @@ npm update -g spectest-cli                       # 升级 CLI 本体到最新版
 spectest init --update                           # 增量刷新项目内命令/Skill 文件（不重置配置）
 spectest init --update --tools cursor,trae       # 同上，只刷新指定工具的命令文件
 
+# ②.5 登记 SpecCore 项目（多项目场景：供 speccore done 交接定位本工作区，可重复覆盖）
+spectest init --register <SpecCore 项目绝对路径>
+
 # 3. 从规格生成测试用例（CLI 预建骨架，AI 接力填充）
 spectest gen --iteration Q1
 #    → 输出 [SPECTEST_PROMPT]，宿主 AI 按提示写用例文件
@@ -48,6 +51,9 @@ spectest gen --iteration Q1 --apply   # 校验回写，登记追溯矩阵
 
 # 3.5 SpecCore 交接线（SpecCore done 收尾生成 TEST_HANDOFF.md 后接棒）
 spectest gen --handoff ./Iteration-Q1/TEST_HANDOFF.md   # 消费交接清单：期次/范围/specDir 以清单为准
+#    跨目录免 cd（在 SpecCore 目录里一条命令带两路径）：
+# spectest gen --handoff <清单绝对路径> --project-dir <SpecTest 工作区>
+#    部署状态与环境由清单声明：部署就绪才跑契约层；环境自动锚定 pipeline.defaultEnv，run 免传 --env
 
 # 4. 执行测试流水线
 spectest run                # 无参 = 全量回归，跨期次逐期推进
@@ -99,12 +105,12 @@ SpecTest 的分工纪律：**确定性的事 CLI 做，创造性的事 AI 做**�
 | 命令 | 作用 | 一句话示例 |
 |:---|:---|:---|
 | `ask` | 说人话智能入口 | `spectest ask "跑一下测试"` |
-| `init` | 初始化测试项目 | `spectest init --iteration Q1` |
+| `init` | 初始化测试项目 | `spectest init --iteration Q1`（`--register <SpecCore 目录>` 登记全局注册表） |
 | `plan` | 生成测试计划 | `spectest plan -i Q1 --goal "订单导出"` |
-| `gen` | 从 AC 生成用例 | `spectest gen -i Q1 --type unit`（交接线：`gen --handoff TEST_HANDOFF.md`） |
+| `gen` | 从 AC 生成用例 | `spectest gen -i Q1 --type unit`（交接线：`gen --handoff TEST_HANDOFF.md`，跨目录加 `--project-dir <工作区>`） |
 | `api` | 从 API 契约生成接口测试 | `spectest api -i Q1` |
 | `gap` | 检测覆盖缺口 | `spectest gap -i Q1` |
-| `run` | 执行测试流水线 | `spectest run`（无参 = 全量回归） |
+| `run` | 执行测试流水线 | `spectest run`（无参 = 全量回归；契约层部署就绪探测，`--strict-deploy` 严格模式） |
 | `regress` | 变更后圈定回归范围 | `spectest regress --task Task-001` |
 | `impact` | 分析变更影响 | `spectest impact --task Task-001` |
 | `bug` | 记录/关闭/查看缺陷 | `spectest bug --case-id TS-xxx-AC-001 --title "金额精度丢失"` |
@@ -158,7 +164,7 @@ SpecProt（产品底座）        SpecCore（开发底座）        SpecTest（�
 
 - **数据边界**：读 `020-specs/`（只读全量），写 `.spectest/`（独立领地），不碰需求与代码。
 - **报缺不脑补**：规格缺口、契约缺口、元素标识缺口——一律报缺退回，禁止 AI 凭空补。
-- **交接线（v0.5.0+）**：SpecCore `done` 收尾（`settings.tests.handoff` 开启）生成 TEST_HANDOFF.md 并输出 `[SPECCORE_HANDOFF]` 标记；宿主 AI 按标记执行 `spectest gen --handoff <清单路径>` 接棒——需求切片/用例规格/执行状态均为 SpecCore 已处理产物，不再重切重析。
+- **交接线（v0.5.0+）**：SpecCore `done` 收尾（`settings.tests.handoff` 开启）生成 TEST_HANDOFF.md 并输出 `[SPECCORE_HANDOFF]` 标记；宿主 AI 按标记执行 `spectest gen --handoff <清单路径>` 接棒——需求切片/用例规格/执行状态均为 SpecCore 已处理产物，不再重切重析。v0.5.1+ 多项目零猜测定位（清单声明工作区 + `--project-dir` 免 cd + `init --register` 全局注册表），清单携带部署状态与目标测试环境（部署就绪才跑契约层，环境自动锚定免传 `--env`）。
 
 ---
 

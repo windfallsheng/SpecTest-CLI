@@ -87,6 +87,28 @@ updatedAt: 2026-01-01T00:00:00.000Z
     expect(result.skippedReasons.some((r) => r.includes('环境配置'))).toBe(true);
   });
 
+it('v0.5.1: 部署未就绪（baseUrl 不可达）→ 报缺跳过，不误报用例失败', async () => {
+    writeContractCase(200);
+    // 指向本机未监听端口（探测必然不可达）
+    const dir = path.join(root, '.spectest', 'environments');
+    fs.ensureDirSync(dir);
+    fs.writeFileSync(path.join(dir, 'test.yaml'), `baseUrl: http://127.0.0.1:1\ntimeoutMs: 2000\nheaders:\n  Content-Type: application/json\n`, 'utf-8');
+    const result = await runContractTests({ projectRoot: root, iteration: 'Q1', env: 'test' });
+    expect(result.total).toBe(0);
+    expect(result.failed).toBe(0);
+    expect(result.skippedReasons.some((r) => r.includes('部署未就绪'))).toBe(true);
+  });
+
+it('v0.5.1: strictDeploy 严格模式：部署未就绪直接判失败', async () => {
+    writeContractCase(200);
+    const dir = path.join(root, '.spectest', 'environments');
+    fs.ensureDirSync(dir);
+    fs.writeFileSync(path.join(dir, 'test.yaml'), `baseUrl: http://127.0.0.1:1\ntimeoutMs: 2000\nheaders:\n  Content-Type: application/json\n`, 'utf-8');
+    const result = await runContractTests({ projectRoot: root, iteration: 'Q1', env: 'test', strictDeploy: true });
+    expect(result.failed).toBe(1);
+    expect(result.failures[0].caseId).toBe('(deploy-probe)');
+  });
+
   it('状态码匹配 → passed 并回填矩阵', async () => {
     writeEnv();
     writeContractCase(200);

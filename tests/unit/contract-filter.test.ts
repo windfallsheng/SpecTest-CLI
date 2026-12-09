@@ -16,7 +16,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-/** mock 全局 fetch：按调用顺序依次返回状态码（耗尽后返回 500） */
+/** mock 全局 fetch：按调用顺序依次返回状态码（耗尽后返回 500）。
+ * 注意：v0.5.1+ 契约执行先发部署就绪探测（GET baseUrl），序列首项留给探测。 */
 function mockFetchSequence(statuses: number[]): void {
   const queue = [...statuses];
   vi.stubGlobal('fetch', vi.fn(async () => ({ status: queue.shift() ?? 500 })));
@@ -80,19 +81,19 @@ function setupProject() {
 describe('契约执行扩展：过滤 / 重试 / 环境矩阵', () => {
   it('priority=high 只跑 P0 用例（与 gate 的 P0 定义一致）', async () => {
     const env = setupProject();
-    mockFetchSequence([201, 201]);
+    mockFetchSequence([200, 201]); // 首项给部署就绪探测
     const result = await runContractTests({
       projectRoot: env.root, iteration: env.iteration, env: 'test', priority: 'high',
     });
     expect(result.total).toBe(1);
     expect(result.passed).toBe(1);
     expect(result.failures).toHaveLength(0);
-    expect(vi.mocked(fetch as unknown as (...a: unknown[]) => unknown).mock.calls).toHaveLength(1);
+    expect(vi.mocked(fetch as unknown as (...a: unknown[]) => unknown).mock.calls).toHaveLength(2); // 探测 + 1 用例
   });
 
   it('caseIds 用例级过滤：只执行白名单内的用例', async () => {
     const env = setupProject();
-    mockFetchSequence([404]);
+    mockFetchSequence([200, 404]); // 首项给部署就绪探测
     const result = await runContractTests({
       projectRoot: env.root, iteration: env.iteration, env: 'test', caseIds: [CASE_LOW],
     });
@@ -102,7 +103,7 @@ describe('契约执行扩展：过滤 / 重试 / 环境矩阵', () => {
 
   it('retry=1：首次失败、重试成功 → 通过且 retried 计数', async () => {
     const env = setupProject();
-    mockFetchSequence([500, 201]);
+    mockFetchSequence([200, 500, 201]); // 首项给部署就绪探测
     const result = await runContractTests({
       projectRoot: env.root, iteration: env.iteration, env: 'test',
       priority: 'high', retry: 1,
@@ -110,12 +111,12 @@ describe('契约执行扩展：过滤 / 重试 / 环境矩阵', () => {
     expect(result.total).toBe(1);
     expect(result.passed).toBe(1);
     expect(result.retried).toBe(1);
-    expect(vi.mocked(fetch as unknown as (...a: unknown[]) => unknown).mock.calls).toHaveLength(2);
+    expect(vi.mocked(fetch as unknown as (...a: unknown[]) => unknown).mock.calls).toHaveLength(3); // 探测 + 首败 + 重试成功
   });
 
   it('retry=1：重试仍失败 → failed 且原因标注重试', async () => {
     const env = setupProject();
-    mockFetchSequence([500, 500]);
+    mockFetchSequence([200, 500, 500]); // 首项给部署就绪探测
     const result = await runContractTests({
       projectRoot: env.root, iteration: env.iteration, env: 'test',
       priority: 'high', retry: 1,
@@ -128,7 +129,7 @@ describe('契约执行扩展：过滤 / 重试 / 环境矩阵', () => {
 
   it('环境矩阵：test 全通过、uat 缺配置如实 skipped（互不影响）', async () => {
     const env = setupProject();
-    mockFetchSequence([201, 404]);
+    mockFetchSequence([200, 201, 404]); // 首项给 test 环境的部署就绪探测
     const entries = await runContractMatrix({
       projectRoot: env.root, iteration: env.iteration, envs: ['test', 'uat'],
     });

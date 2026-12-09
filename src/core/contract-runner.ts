@@ -31,6 +31,8 @@ export interface ContractRunOptions {
   caseIds?: string[];
   /** 失败重试次数（0 = 不重试，共执行 1+retry 次） */
   retry?: number;
+  /** v0.5.1+: 部署就绪严格模式——baseUrl 不可达直接判失败（默认 false = 报缺跳过，不误报用例失败） */
+  strictDeploy?: boolean;
 }
 
 export interface ContractRunResult {
@@ -90,6 +92,18 @@ export async function runContractTests(options: ContractRunOptions): Promise<Con
   const unresolved = unresolvedVars(environment.headers);
   if (unresolved.length > 0) {
     result.skippedReasons.push(`环境变量未设置：${unresolved.join('、')}（headers 中的 \${VAR} 未解析）`);
+    return result;
+  }
+
+  // v0.5.1+: 部署就绪探测——baseUrl 不可达 = 部署未就绪（部署缺位 ≠ 产品缺陷，不误报用例失败）
+  const probeError = await probeDeployment(environment);
+  if (probeError) {
+    if (options.strictDeploy) {
+      result.failed = 1;
+      result.failures.push({ caseId: '(deploy-probe)', reason: `部署未就绪（${environment.baseUrl} 不可达：${probeError}）` });
+      return result;
+    }
+    result.skippedReasons.push(`部署未就绪（${environment.baseUrl} 不可达：${probeError}）——请先完成部署再跑契约层`);
     return result;
   }
 
@@ -216,6 +230,27 @@ export async function runContractMatrix(
     entries.push({ env, result: await runContractTests({ ...options, env }) });
   }
   return entries;
+}
+
+/** 部署就绪探测超时（毫秒）——只判网络可达，不长等 */
+const PROBE_TIMEOUT_MS = 3000;
+
+/**
+ * v0.5.1+: 部署就绪探测——baseUrl 轻量可达性请求（GET 根路径）。
+ * 返回 null = 就绪；非空 = 不可达原因。探测只判网络层可达（4xx/5xx 也算服务在），
+ * 避免「环境没部署」被误报成一批用例失败。
+ */
+async function probeDeployment(environment: TestEnvironment): Promise<string | null> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), PROBE_TIMEOUT_MS);
+  try {
+    await fetch(environment.baseUrl, { method: 'GET', signal: controller.signal });
+    return null;
+  } catch (e) {
+    return e instanceof Error ? e.message : String(e);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /** 执行单个契约用例：组装请求 → fetch → 状态码断言 */

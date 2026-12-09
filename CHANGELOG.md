@@ -1,5 +1,17 @@
 # 更新日志
 
+## 0.5.1（2026-12-09）
+
+### 新功能
+
+- 多项目场景交接目录零猜测定位（对齐 SpecCore v8.3.405 三层解析）：`gen` 新增 `--project-dir <目录>` 免 cd 执行——在 SpecCore 目录里一条命令带两路径（清单 + 工作区）；`init` 新增 `--register <SpecCore 项目路径>` 登记全局注册表 `~/.spectest/projects.json`（幂等覆盖、其他项目条目保留），供 speccore done 交接定位本工作区；`--handoff` 清单声明的 SpecTest 工作区与当前目录不一致时反向校验 warn（防切错工作区）；handoff-reader 解析头部「SpecTest 工作区」元信息
+- 部署状态感知（对齐 SpecCore v8.3.405 交接契约升级）：handoff-reader 解析清单第三节部署状态（env/部署时间/各端 commit）与头部「目标测试环境」锚定；`gen --handoff` 输出部署就绪/未就绪提示，并把清单声明的环境写入 `pipeline.defaultEnv`（`run` 免传 `--env`）；`run` 契约层新增部署就绪探测——执行前对 baseUrl 轻量可达性检查，不可达时按「部署未就绪」报缺跳过（不误报用例失败），`--strict-deploy` 严格模式直接判失败
+- 端到端冒烟修复两处：跨目录 `gen --project-dir` 更新上下文时未锁工作区导致报「未找到 .spectest」（`updateContext` 补 projectRoot 参数）；`--strict-deploy` 部署未就绪的失败结果（total=0 仅 failures）被展示层过滤静默（面板补 deploy-probe 专用行并如实终止流水线）
+
+### 测试
+
+- 新增 7 例——handoff-reader spectestDir 3 例 + 部署状态 3 例（就绪解析/未就绪 null/头部 testEnv 优先）+ writeRegistryEntry 2 例（登记映射/幂等覆盖）+ 部署就绪探测 2 例（报缺跳过/严格模式判失败）+ mock 序列与本地服务计数适配探测请求，全量 205 通过 + 2 条件跳过
+
 ## 0.5.0（2026-12-08）
 
 ### 新功能

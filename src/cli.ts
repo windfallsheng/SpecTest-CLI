@@ -85,6 +85,7 @@ program
   .option('-i, --iteration <name>', '指定期次名称')
   .option('--tools <tools>', '指定工具（逗号分隔，默认全部）: cursor | trae | trae-cn | windsurf | claude | codebuddy | qoder')
   .option('--update', '增量升级项目 Skill/命令文件（不重置配置，不重建目录）')
+  .option('--register <specCoreDir>', '登记全局注册表（SpecCore 项目路径 → 本工作区，供 speccore done 交接定位）')
   .action(initCommand);
 
 // 3. 测试计划
@@ -108,6 +109,7 @@ program
   .option('--spec-dir <path>', '独立输入通道：自备规格目录（{单元}/{端名}/TEST.md，与 020-specs 同构）')
   .option('--apply', 'AI 生成用例后的回写模式（zod 校验 + 矩阵登记 + 索引重建）')
   .option('--handoff <path>', 'SpecCore 交接清单通道（TEST_HANDOFF.md：期次/范围/specDir 权威声明）')
+  .option('--project-dir <dir>', '指定 SpecTest 工作区目录（免 cd 执行；配合 --handoff 在 SpecCore 目录里一条命令带两路径）')
   .action(genCommand);
 
 // 5. 生成 API 测试
@@ -139,6 +141,7 @@ program
   .option('--pipeline', '显式声明流水线模式（默认即流水线，兼容保留）')
   .option('--interactive', '流水线人机交互模式（覆盖 config，每层确认）')
   .option('--env <name>', '契约执行环境（默认 test；逗号分隔 = 环境矩阵，如 sit,uat）')
+  .option('--strict-deploy', '部署就绪严格模式：契约层 baseUrl 不可达直接判失败（默认报缺跳过，不误报用例失败）')
   .option('--priority <level>', '优先级过滤：high/medium/low（high=P0，只作用于契约层）')
   .option('--case <ids>', '用例级过滤：幂等 caseId 逗号分隔（只作用于契约层）')
   .option('--retry <n>', '契约层失败重试次数（默认 0）')

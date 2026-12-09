@@ -167,7 +167,7 @@ describe('Step5 三层执行链', () => {
       expect(result.total).toBe(2);
       expect(result.passed).toBe(2);
       expect(result.failed).toBe(0);
-      expect(serverHitCount).toBe(2);
+      expect(serverHitCount).toBe(3); // v0.5.1+: 部署就绪探测 1 次 + 2 用例
     });
 
     it('无环境配置 → 如实 skipped，不造假', async () => {
