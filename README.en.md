@@ -132,6 +132,7 @@ The division of labor: **deterministic things are done by the CLI, creative thin
 | `gate` | Quality gate check | `spectest gate -i Q1` |
 | `visual-review` | Visual model review (optional) |
 | `export` | Export case collections (multi-select / all / by owner) | `spectest export -i Q1 --units "A,B" --format md` | `spectest visual-review -i Q1 --image base.png --question "Matches UI_SPEC?"` |
+| `docs` | Generate the baseline test document set (strategy / flow map / smoke P0 set / NFR baseline / data dependency, lands in GLOBAL/docs) | `spectest docs` |
 | `report` | Generate a test report (auto-written by run, manual top-up) | `spectest report -i Q1` |
 | `summary` | Generate a test summary | `spectest summary -i Q1` |
 | `trend` | Cross-iteration trend analysis | `spectest trend` |

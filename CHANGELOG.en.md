@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.9.0 (2026-12-09)
+
+### New (baseline test document set — docs command)
+
+- **`spectest docs` five baseline documents**: test strategy STRATEGY.md / cross-platform business flow map FLOW_MAP.md / regression smoke set SMOKE_SET.md / non-functional baseline NFR_BASELINE.md / test data dependency graph DATA_DEPENDENCY.md, landing in `.spectest/GLOBAL/docs/` (global layer, cross-iteration principles)
+- **Two-way split**: SMOKE_SET fully deterministic (scans all priority=high cases in GLOBAL/cases, grouped by platform, with dependency/DB-assertion markers; zero P0 reports honestly with a backfill hint); the other four scaffolds carry a "⚙️ facts" section (platform list / type distribution / suite table / cross-platform dependency clues / dbCheck table names / extract variables / fixtures / environments) plus an "✍️ AI fill" section ([SPECTEST_PROMPT] relay; `docs --apply` checks completion, uncleared TODO → exitCode 10)
+- Fact extraction covers: GLOBAL/cases case assets (dependsOn cross-platform clues, dbCheck query table extraction, deduped extract variables), recursive fixtures listing, environments listing, and PROJECT.yaml-declared uncovered platforms (searches up to 3 levels for the .speccore root)
+- `--parts` partial generation (strategy/flows/smoke/nfr/data, with `p0` alias); ask dictionary adds 14 triggers + 6 patterns ("test docs / smoke set / P0 set / business flow map / NFR baseline / data dependency graph", intent library now 27)
+
+### Tests
+
+- 13 new — docs-gen engine 10 (full fact extraction / empty workspace no-crash / smoke per-platform summary & zero-P0 hint / strategy facts / flows cross-platform clues / nfr stats / data table & variable extraction / apply pending & filled checks) + hitCases 3 rows (generate test docs / produce smoke set / test strategy outline → docs high); full suite 290 passed + 2 conditional skips
+
 ## 0.8.1 (2026-12-09)
 
 ### Changes (ask intent recognition covers v0.8.0 capabilities)

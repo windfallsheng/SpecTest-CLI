@@ -46,6 +46,7 @@ import { trendCommand } from './commands/trend.js';
 import { archiveCommand } from './commands/archive.js';
 import { statusCommand } from './commands/status.js';
 import { exportCommand } from './commands/export.js';
+import { docsCommand } from './commands/docs.js';
 import { askCommand, showAllIntents } from './commands/ask.js';
 
 // ==================== 基础配置 ====================
@@ -303,6 +304,17 @@ program
   .option('-o, --owner <name>', '按负责人过滤')
   .option('-f, --format <fmt>', '导出格式：md / yaml / json', 'md')
   .action(exportCommand);
+
+// 17b. 基线测试文档集（v0.9.0+）
+program
+  .command('docs')
+  .alias('doc')
+  .description('生成基线测试文档集：策略总纲/业务流地图/冒烟集 P0/非功能基线/数据依赖图（确定性提取 → AI 接力 → --apply 校验）')
+  .option('-i, --iteration <name>', '指定期次名称（文档落全量层 GLOBAL/docs，期次仅作记录）')
+  .option('--parts <list>', '部分生成：strategy,flows,smoke,nfr,data 逗号分隔（缺省全部）')
+  .option('--apply', 'AI 接力填写后的完成度校验模式')
+  .option('--project-dir <dir>', '指定 SpecTest 工作区目录（免 cd 执行）')
+  .action(docsCommand);
 
 // 18. 测试总结
 program

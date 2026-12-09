@@ -212,6 +212,30 @@ Eight checks: task linkage, coverage, spec completeness, execution completeness,
 
 Lands in `.spectest/exports/{iteration|ALL}/EXPORT-{ts}.{fmt}`. One data source, three formats: md for humans (overview → owner distribution → per-suite case tables + step details), yaml/json for machines (archive and SpecCore wiring).
 
+## docs — baseline test document set (v0.9.0+)
+
+Five baseline documents land in `.spectest/GLOBAL/docs/` (global layer, cross-iteration principles):
+
+| File | Content | Generation |
+|:---|:---|:---|
+| `STRATEGY.md` | Test strategy (layer boundaries / priority criteria / smoke scope) | ⚙️ facts + ✍️ AI relay |
+| `FLOW_MAP.md` | Cross-platform business flow map (end-to-end closed loops) | ⚙️ facts + ✍️ AI relay |
+| `SMOKE_SET.md` | Regression smoke set (P0 case summary) | **Fully deterministic** |
+| `NFR_BASELINE.md` | Non-functional baseline (performance/security/compatibility targets) | ⚙️ facts + ✍️ AI relay |
+| `DATA_DEPENDENCY.md` | Test data dependency graph (init order / cleanup strategy) | ⚙️ facts + ✍️ AI relay |
+
+| Option | Notes |
+|:---|:---|
+| `-i, --iteration <name>` | Iteration name (docs live in the global layer; iteration is informational) |
+| `--parts <list>` | Partial generation: strategy,flows,smoke,nfr,data comma-separated (default all) |
+| `--apply` | Completion check after AI relay (uncleared TODO placeholder → exitCode 10) |
+
+```bash
+spectest docs                    # generate all five → [SPECTEST_PROMPT] AI relay
+spectest docs --parts smoke      # refresh smoke set only (deterministic, no relay)
+spectest docs --apply            # verify AI fill completion
+```
+
 ## report / summary — reports
 
 | Command | Options |

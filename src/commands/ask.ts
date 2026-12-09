@@ -332,6 +332,11 @@ async function executeIntent(id: string, p: Record<string, any>): Promise<void> 
       await exportCommand({ iteration: p.iteration, units: p.units });
       break;
     }
+    case 'docs': {
+      const { docsCommand } = await import('./docs.js');
+      await docsCommand({ iteration: p.iteration, parts: p.parts });
+      break;
+    }
     default:
       console.log(`⚠️ 「${id}」暂未接入自动执行，请直接用命令：spectest ${id}`);
   }
@@ -375,6 +380,7 @@ function buildCliArgs(id: string, p: Record<string, any>): string {
       flag('-c', p.context);
       break;
     case 'export': flag('-i', p.iteration); flag('-u', p.units); break;
+    case 'docs': flag('-i', p.iteration); flag('--parts', p.parts); break;
   }
   return parts.join(' ');
 }

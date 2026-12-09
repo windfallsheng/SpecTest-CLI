@@ -143,6 +143,7 @@ SpecTest 的分工纪律：**确定性的事 CLI 做，创造性的事 AI 做**�
 | `gate` | 质量门禁检查 | `spectest gate -i Q1` |
 | `visual-review` | 视觉模型审查（可选） |
 | `export` | 导出用例合集（多选/全量/按负责人） | `spectest export -i Q1 --units "A,B" --format md` | `spectest visual-review -i Q1 --image base.png --question "符合 UI_SPEC 吗"` |
+| `docs` | 生成基线测试文档集（策略总纲/业务流地图/冒烟集 P0/非功能基线/数据依赖图，落 GLOBAL/docs） | `spectest docs` |
 | `report` | 生成测试报告（run 已自动生成，手动可补） | `spectest report -i Q1` |
 | `summary` | 生成测试总结 | `spectest summary -i Q1` |
 | `trend` | 跨迭代趋势分析 | `spectest trend` |

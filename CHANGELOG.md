@@ -1,5 +1,18 @@
 # 更新日志
 
+## 0.9.0（2026-12-09）
+
+### 新功能（基线测试文档集 docs 命令）
+
+- **`spectest docs` 五份基线文档**：测试策略总纲 STRATEGY.md / 跨端业务流程测试地图 FLOW_MAP.md / 回归冒烟集名单 SMOKE_SET.md / 非功能测试基线 NFR_BASELINE.md / 测试数据依赖图 DATA_DEPENDENCY.md，落盘 `.spectest/GLOBAL/docs/`（全量层，跨期次原则文档）
+- **两类分工**：SMOKE_SET 纯确定性（扫 GLOBAL/cases 全部 priority=high 用例按端分组汇总，含依赖/DB 断言标记，零 P0 如实提示回填）；其余四份骨架含「⚙️ 事实注入」节（端清单/类型分布/套件明细/跨端依赖线索/dbCheck 表名/extract 变量/fixtures/环境清单）+「✍️ AI 填写区」（[SPECTEST_PROMPT] 接力，`docs --apply` 校验完成度，TODO 占位未清 exitCode 10）
+- 事实提取覆盖：GLOBAL/cases 用例资产（dependsOn 跨端依赖线索、dbCheck 查询表名提取、extract 变量去重）、fixtures 递归清单、environments 环境清单、PROJECT.yaml 声明的未覆盖端提示（向上 3 层找 .speccore 根）
+- `--parts` 部分生成（strategy/flows/smoke/nfr/data，p0 别名）；ask 词典新增「测试文档/冒烟集/P0 集/业务流地图/非功能基线/数据依赖图」等 14 触发词 + 6 模式（意图库扩至 27 个）
+
+### 测试
+
+- 新增 13 例——docs-gen 引擎 10 例（事实提取全字段/空工作区不崩/smoke 按端汇总与零 P0 提示/strategy 事实注入/flows 跨端线索/nfr 统计/data 表名与变量提取/apply 待填与已填校验）+ hitCases 3 行（生成测试文档/出冒烟集/测试策略总纲 → docs high），全量 290 通过 + 2 条件跳过
+
 ## 0.8.1（2026-12-09）
 
 ### 变更（ask 意图识别覆盖 v0.8.0 能力）

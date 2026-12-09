@@ -53,6 +53,9 @@ describe('意图词典命中（与 speccore ask 同构评分）', () => {
     ['跑带数据库断言的用例', 'run', 'high'],
     ['数据库状态断言', 'run', 'medium'],
     ['按依赖顺序跑契约用例', 'contract-run', 'high'],
+    ['生成测试文档', 'docs', 'high'],
+    ['出冒烟集', 'docs', 'high'],
+    ['测试策略总纲', 'docs', 'high'],
   ];
 
   it.each(hitCases)('「%s」→ %s（%s）', (input, command, level) => {
@@ -144,11 +147,11 @@ describe('置信度分层（high ≥70 / medium 45~69 / low <45）', () => {
 // ============================================================
 
 describe('词典完整性', () => {
-  it('覆盖 26 个意图，id 唯一且示例以 spectest 开头', () => {
+  it('覆盖 27 个意图，id 唯一且示例以 spectest 开头', () => {
     const mappings = getAllTestMappings();
-    expect(mappings).toHaveLength(26);
+    expect(mappings).toHaveLength(27);
     const ids = mappings.map((m) => m.id);
-    expect(new Set(ids).size).toBe(26);
+    expect(new Set(ids).size).toBe(27);
     for (const m of mappings) {
       expect(m.example.startsWith('spectest ')).toBe(true);
       expect(m.triggers.length).toBeGreaterThan(0);

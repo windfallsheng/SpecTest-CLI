@@ -41,7 +41,8 @@ export type TestIntent =
   | 'config_set'      // 配置设置
   | 'config_get'      // 查看配置
   | 'visual_review'   // 视觉模型审查
-  | 'export';         // 导出用例合集
+  | 'export'          // 导出用例合集
+  | 'docs';           // 基线测试文档集（策略/业务流/冒烟集/非功能基线/数据依赖）
 
 /** 意图匹配结果 */
 export interface TestIntentResult {
@@ -230,6 +231,15 @@ const TEST_COMMAND_MAPPINGS: TestCommandMapping[] = [
     patterns: ['(.+)?测试计划', '测试计划(.+)'],
     description: '测试计划 — 从期次目标 + 需求范围生成测试策略/风险/时间线',
     example: 'spectest plan --iteration Q1 --goal "订单导出"',
+  },
+  {
+    id: 'docs',
+    intent: 'docs',
+    priority: 74,
+    triggers: ['测试文档', '基线文档', '文档集', '生成测试文档', '测试策略总纲', '业务流地图', '业务流程图', '冒烟集', '冒烟名单', 'P0 集', 'P0 名单', '非功能基线', '数据依赖图', '测试数据依赖'],
+    patterns: ['生成(.+)?(测试文档|文档集)', '(.+)?业务流(图|地图)', '(冒烟集|冒烟名单|P0 集|P0 名单)', '(.+)?数据依赖(图)?', '(非功能|性能)(测试)?基线', '(测试策略|策略)总纲'],
+    description: '基线测试文档集 — 策略总纲/业务流地图/冒烟集 P0/非功能基线/数据依赖图（确定性提取 + AI 接力）',
+    example: 'spectest docs',
   },
   {
     id: 'archive',
@@ -467,6 +477,7 @@ export function getIntentLabel(intent: TestIntent): string {
     config_set: '🔧 配置设置',
     config_get: '⚙️ 查看配置',
     visual_review: '👁️ 视觉模型审查',
+    docs: '📚 生成基线测试文档集',
     export: '📦 导出用例合集',
   };
   return labels[intent];

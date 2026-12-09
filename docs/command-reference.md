@@ -225,6 +225,30 @@ spectest bug list [--status open|closed|all]
 
 落盘 `.spectest/exports/{期次|ALL}/EXPORT-{ts}.{fmt}`。三格式同一数据源：md 人读（概览 → 负责人分布 → 逐套件用例表 + 步骤明细），yaml/json 机读（对接归档与 SpecCore）。
 
+## docs — 基线测试文档集（v0.9.0+）
+
+五份基线文档落盘 `.spectest/GLOBAL/docs/`（全量层，跨期次原则）：
+
+| 文件 | 内容 | 生成方式 |
+|:---|:---|:---|
+| `STRATEGY.md` | 测试策略总纲（分层边界/优先级判定/冒烟范围） | ⚙️ 事实注入 + ✍️ AI 接力 |
+| `FLOW_MAP.md` | 跨端业务流程测试地图（业务闭环场景） | ⚙️ 事实注入 + ✍️ AI 接力 |
+| `SMOKE_SET.md` | 回归冒烟集名单（P0 用例汇总） | **纯确定性** |
+| `NFR_BASELINE.md` | 非功能测试基线（性能/安全/兼容指标） | ⚙️ 事实注入 + ✍️ AI 接力 |
+| `DATA_DEPENDENCY.md` | 测试数据依赖图（初始化顺序/清理策略） | ⚙️ 事实注入 + ✍️ AI 接力 |
+
+| 选项 | 说明 |
+|:---|:---|
+| `-i, --iteration <name>` | 期次名称（文档落全量层，期次仅作记录） |
+| `--parts <list>` | 部分生成：strategy,flows,smoke,nfr,data 逗号分隔（缺省全部） |
+| `--apply` | AI 接力填写后的完成度校验（TODO 占位未清 exitCode 10） |
+
+```bash
+spectest docs                    # 五份全生成 → [SPECTEST_PROMPT] AI 接力
+spectest docs --parts smoke      # 只刷新冒烟集（纯确定性，无接力）
+spectest docs --apply            # 校验 AI 填写区完成度
+```
+
 ## report / summary — 报告与总结
 
 | 命令 | 选项 |
