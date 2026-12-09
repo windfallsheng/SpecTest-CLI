@@ -19,7 +19,7 @@ Traditional testing pains, resolved one by one:
 | Cases come from memory; missed coverage is a gamble | Cases are **anchored to acceptance criteria (AC)** — every AC gets case evidence; coverage gaps are detected automatically |
 | Requirements change but nobody updates the cases | Spec version anchors: AC changes trigger "incremental top-up" automatically; existing assets are never rebuilt |
 | Regression relies on memory; old features decay | Case assets live in the **global layer**; `run` with no args is a full regression across iterations — Q2 still runs Q1's cases |
-| "Are we done? Can we ship?" — unclear | `gate` gives a hard verdict: eight checks, fail is fail |
+| "Are we done? Can we ship?" — unclear | `gate` gives a hard verdict: nine checks, fail is fail |
 | API, UI, and backend tested in silos | One pipeline runs all three layers: static verify → contract run → host framework |
 
 ---
@@ -99,14 +99,14 @@ The division of labor: **deterministic things are done by the CLI, creative thin
 | `gen` | Generate cases from ACs | `spectest gen -i Q1 --type unit` |
 | `api` | Generate API tests from contracts | `spectest api -i Q1` |
 | `gap` | Detect coverage gaps | `spectest gap -i Q1` |
-| `run` | Run the test pipeline | `spectest run` (no args = full regression) |
+| `run` | Run the test pipeline | `spectest run` (no args = full regression; auto-writes three-level reports SUMMARY/module/CASES every round) |
 | `regress` | Scope the regression after a change | `spectest regress --task Task-001` |
 | `impact` | Analyze change impact | `spectest impact --task Task-001` |
 | `bug` | Record/close/list defects | `spectest bug --case-id TS-xxx-AC-001 --title "amount precision lost"` |
 | `gate` | Quality gate check | `spectest gate -i Q1` |
 | `visual-review` | Visual model review (optional) |
 | `export` | Export case collections (multi-select / all / by owner) | `spectest export -i Q1 --units "A,B" --format md` | `spectest visual-review -i Q1 --image base.png --question "Matches UI_SPEC?"` |
-| `report` | Generate a test report | `spectest report -i Q1` |
+| `report` | Generate a test report (auto-written by run, manual top-up) | `spectest report -i Q1` |
 | `summary` | Generate a test summary | `spectest summary -i Q1` |
 | `trend` | Cross-iteration trend analysis | `spectest trend` |
 | `archive` | Archive iteration data | `spectest archive -i Q1` |
@@ -117,7 +117,7 @@ The division of labor: **deterministic things are done by the CLI, creative thin
 
 ### What the Gate Checks
 
-Eight checks: task linkage, coverage, spec completeness, execution completeness, pass rate, P0 cases, spec drift, unfixed defects. Open defects (recorded via `bug`) block the gate — **fix, then `bug close`, and only then the gate passes**.
+Nine checks: task linkage, coverage, spec completeness, execution completeness, pass rate, P0 cases, spec drift, unfixed defects, case ID globally unique (cross-suite ID reuse is blocked outright). Open defects (recorded via `bug`) block the gate — **fix, then `bug close`, and only then the gate passes**.
 
 ---
 
@@ -130,7 +130,11 @@ Eight checks: task linkage, coverage, spec completeness, execution completeness,
 ├── GLOBAL/cases/                # ★ sole home of case assets (cross-iteration reuse)
 │   └── {platform}/{unit}/suites/TS-{platform}-{unit}-{type}/
 ├── iterations/{iteration}/      # ★ execution facts (matrix/index/run records)
-├── plans/  bugs/  reports/  templates/  fixtures/  archive/  trend/
+├── plans/  bugs/  templates/  fixtures/  archive/  trend/
+├── reports/{iteration}/RUN-{runId}/  # ★ three-level report per run (auto-written, win or fail)
+│   ├── SUMMARY.md                  # overall report (three-layer chain + overall stats + module table)
+│   ├── modules/{platform}-{unit}.md # module report (stats card above, case details below)
+│   └── CASES.md                    # one-to-one global detail (one line per case)
 ```
 
 ---

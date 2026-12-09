@@ -3,7 +3,7 @@ import fs from 'fs-extra';
 import yaml from 'js-yaml';
 import { TestCaseSchema, TestSuiteSchema, type TestCase, type TestSuite } from './schemas/index.js';
 import { scanSpecIndex } from './spec-reader.js';
-import { ensureUnitMatrix, registerCase, loadUnitMatrix, rebuildIndex, getIterationDir, getGlobalCasesRoot } from './trace-matrix.js';
+import { ensureUnitMatrix, registerCase, loadUnitMatrix, rebuildIndex, getIterationDir, getGlobalCasesRoot, scanGlobalCaseIds } from './trace-matrix.js';
 
 /**
  * apply 回写引擎 —— 铁律「CLI 管确定性」
@@ -49,6 +49,9 @@ export function applyGeneratedCases(
   // spec 索引（用于矩阵兜底重建与 unitName 解析）
   const specIndex = scanSpecIndex(projectRoot, iteration, opts.specDir);
 
+  // v0.5.2+: 用例 ID 项目级全局唯一——先扫全量层已有归属（跨套件复用同一 ID 拒绝）
+  const globalIds = scanGlobalCaseIds(projectRoot);
+
   for (const s of suites) {
     const suite = readSuite(s.dir);
     if (!suite) {
@@ -77,6 +80,16 @@ export function applyGeneratedCases(
         try {
           const raw = yaml.load(fs.readFileSync(filePath, 'utf-8'), { schema: yaml.CORE_SCHEMA });
           const tc = TestCaseSchema.parse(raw) as TestCase;
+          // v0.5.2+: 全局唯一拦截——ID 已被其他套件占用 → 报错拒绝（同套件内幂等更新）
+          const owners = (globalIds.get(tc.id) ?? []).filter((d) => d !== s.dir);
+          if (owners.length > 0) {
+            result.errors.push({
+              suiteId: suite.id,
+              file: f,
+              message: `用例 ID ${tc.id} 已被占用（${owners.join('、')}）——项目内全局唯一，禁止跨套件复用同一 ID`,
+            });
+            continue;
+          }
           registerCase(projectRoot, iteration, s.platform, s.unit, tc.id, tc.relatedAC, tc.priority);
           caseIds.push(tc.id);
         } catch (err) {

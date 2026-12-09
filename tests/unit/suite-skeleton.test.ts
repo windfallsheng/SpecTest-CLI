@@ -252,3 +252,38 @@ describe('全量层增量复用（GLOBAL/cases）', () => {
     expect(fs.existsSync(legacy)).toBe(false);
   });
 });
+
+describe('applyGeneratedCases 用例 ID 全局唯一（v0.5.2+）', () => {
+  beforeEach(() => { root = buildMockSpecCore(); });
+  afterEach(() => { fs.removeSync(root); });
+
+  it('跨套件撞 ID：两个套件都拒绝并报错，矩阵不登记', () => {
+    const r = prebuildSuites(root, ITERATION);
+    const booking = r.prepared.find(x => x.unit === 'booking')!;
+    const user = r.prepared.find(x => x.unit === 'user')!;
+    writeCase(booking.suiteDir, 'TS-h5-mobile-booking-unit-AC-999', ['AC-001']);
+    writeCase(user.suiteDir, 'TS-h5-mobile-booking-unit-AC-999', ['AC-001']);
+
+    const applied = applyGeneratedCases(root, ITERATION);
+    expect(applied.applied).toHaveLength(0);
+    expect(applied.errors).toHaveLength(2);
+    for (const e of applied.errors) {
+      expect(e.message).toContain('TS-h5-mobile-booking-unit-AC-999');
+      expect(e.message).toContain('全局唯一');
+    }
+  });
+
+  it('同套件幂等更新：重复 apply 不受全局查重拦截', () => {
+    const r = prebuildSuites(root, ITERATION);
+    const booking = r.prepared.find(x => x.unit === 'booking')!;
+    writeCase(booking.suiteDir, 'TS-h5-mobile-booking-unit-AC-001', ['AC-001']);
+
+    const a1 = applyGeneratedCases(root, ITERATION);
+    expect(a1.errors).toHaveLength(0);
+    expect(a1.applied).toHaveLength(1);
+
+    const a2 = applyGeneratedCases(root, ITERATION);
+    expect(a2.errors).toHaveLength(0);
+    expect(a2.applied).toHaveLength(1);
+  });
+});

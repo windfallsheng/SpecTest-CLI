@@ -3,7 +3,7 @@ import fs from 'fs-extra';
 import {
   queryACCoverage, querySpecGaps, detectACDrift, queryAffectedByTask,
 } from './predicates.js';
-import { loadAllMatrices } from './trace-matrix.js';
+import { loadAllMatrices, scanGlobalCaseIds } from './trace-matrix.js';
 
 /**
  * gate-checker.ts —— 质量门禁判定引擎（commands/gate.ts 的展示层之外）
@@ -272,6 +272,24 @@ export function runGateChecks(
     message: openBugs.length === 0 ? '无未修复缺陷' : `存在 ${openBugs.length} 个未修复缺陷`,
     details: openBugs.slice(0, 10).map((b) => `${b.id}（${b.severity}）${b.title.slice(0, 36)}`),
   });
+
+  // ── 7. 用例 ID 全局唯一（v0.5.2+：跨套件复用同一 ID 会互相覆盖矩阵记录）──
+  {
+    const idMap = scanGlobalCaseIds(projectRoot);
+    const total = [...idMap.values()].reduce((s, l) => s + l.length, 0);
+    const dupes = [...idMap.entries()].filter(([, dirs]) => dirs.length > 1);
+    checks.push({
+      name: '用例 ID 全局唯一',
+      level: 'error',
+      passed: dupes.length === 0,
+      value: total > 0 ? `${total} 条用例，${dupes.length} 个重复 ID` : '-（无已登记用例）',
+      threshold: '零重复',
+      message: dupes.length === 0
+        ? '全项目用例 ID 无重复（项目内全局唯一）'
+        : `${dupes.length} 个用例 ID 跨套件重复——同一 ID 会互相覆盖矩阵记录`,
+      details: dupes.slice(0, 10).map(([id, dirs]) => `${id}: ${dirs.join('、')}`),
+    });
+  }
 
   return buildResult(iteration, options.taskId, checks);
 }

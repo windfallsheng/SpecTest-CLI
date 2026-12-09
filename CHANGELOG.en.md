@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.2 (2026-12-09)
+
+- Every test round gets a report (run auto-writes a three-level report when the pipeline ends, success or failure): `reports/{iteration}/RUN-{runId}/SUMMARY.md` overall report (three-layer pipeline verdict + overall stats + per-module summary table with module report links); `modules/{platform}-{unit}.md` module-level report (module stats card on top + case details below); `CASES.md` one-to-one global detail (every case in the project on one line: ID/module/name/AC/status); the runId ties run records to report dirs; the `report` command remains for manual regeneration
+- Case IDs are globally unique project-wide (platform-level uniqueness comes free from the `TS-{platform}-...` prefix): apply scans existing ID ownership in the global layer before write-back and rejects cross-suite reuse of the same ID (idempotent updates within one suite unaffected); gate gains a 9th check "case ID globally unique" that fails outright on cross-suite duplicates
+- New 9 tests — run-report 5 cases (three files written / SUMMARY three-layer chain and module table / module stats-above details-below / CASES one-to-one / failed pipeline still writes) + apply uniqueness 2 cases (cross-suite duplicate rejected / same-suite idempotent) + gate uniqueness check 2 cases (no duplicates pass / cross-suite blocked); full suite 214 passed + 2 conditional skips
+
 ## 0.5.1 (2026-12-09)
 
 - Multi-project handoff directory zero-guess location (aligned with SpecCore v8.3.405 three-tier resolution): `gen` gains `--project-dir <dir>` to run without cd — one command carrying both paths (manifest + workspace) from inside the SpecCore dir; `init` gains `--register <SpecCore project path>` to write the global registry `~/.spectest/projects.json` (idempotent overwrite, other project entries kept) so speccore done can locate this workspace; `--handoff` reverse-checks the declared SpecTest workspace against the current dir and warns on mismatch (guards against switching to the wrong workspace); handoff-reader parses the "SpecTest workspace" header metadata

@@ -131,3 +131,44 @@ cases:
     expect(check?.message).toContain('未关联任何契约用例');
   });
 });
+
+describe('runGateChecks 用例 ID 全局唯一（v0.5.2+ 第 7 项检查）', () => {
+  let root: string;
+
+  beforeEach(() => {
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'spectest-gate-uniq-'));
+    fs.ensureDirSync(path.join(root, '.spectest'));
+  });
+
+  afterEach(() => {
+    fs.removeSync(root);
+  });
+
+  function writeGlobalCase(platform: string, unit: string, suite: string, caseId: string): void {
+    const dir = path.join(root, '.spectest', 'GLOBAL', 'cases', platform, unit, 'suites', suite, 'cases');
+    fs.ensureDirSync(dir);
+    fs.writeFileSync(path.join(dir, `${caseId}.yaml`), `id: ${caseId}
+name: 用例 ${caseId}
+`, 'utf-8');
+  }
+
+  it('单套件用例：检查项通过（无重复）', () => {
+    writeGlobalCase('h5-mobile', 'yudingguanli', 'TS-suite-a', 'TS-h5-mobile-yudingguanli-unit-AC-001');
+
+    const result = runGateChecks(root, 'Q1', { coverageThreshold: 80, passRateThreshold: 90 });
+    const check = result.checks.find((c) => c.name === '用例 ID 全局唯一');
+    expect(check?.passed).toBe(true);
+    expect(check?.message).toContain('无重复');
+  });
+
+  it('跨套件撞 ID：检查项 error 拦截', () => {
+    writeGlobalCase('h5-mobile', 'yudingguanli', 'TS-suite-a', 'TS-DUP-001');
+    writeGlobalCase('h5-mobile', 'yudingguanli', 'TS-suite-b', 'TS-DUP-001');
+
+    const result = runGateChecks(root, 'Q1', { coverageThreshold: 80, passRateThreshold: 90 });
+    const check = result.checks.find((c) => c.name === '用例 ID 全局唯一');
+    expect(check?.passed).toBe(false);
+    expect(check?.message).toContain('跨套件重复');
+    expect(check?.details.join(' ')).toContain('TS-DUP-001');
+  });
+});

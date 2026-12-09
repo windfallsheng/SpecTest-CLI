@@ -21,7 +21,7 @@ SpecTest 是 Spec\* 生态的**测试底座**。它以 SpecCore 产出的一份�
 | 用例靠人想，漏测靠命 | 用例**锚定验收标准（AC）**逐条生成，每条 AC 都有用例证明，覆盖缺口自动检出 |
 | 需求变了，用例没人记得改 | 规格版本锚比对：AC 变化自动标记"增量补充"，旧资产不重建 |
 | 回归靠记忆，老功能失守 | 用例资产住**全量层**，`run` 无参即全量回归，Q2 照跑 Q1 的用例 |
-| 测没测完、能不能上线，说不清 | `gate` 质量门禁给硬结论：八项检查，不过就是不过 |
+| 测没测完、能不能上线，说不清 | `gate` 质量门禁给硬结论：九项检查，不过就是不过 |
 | 接口、页面、后端各测各的 | 三层执行链一次跑完：静态验证 → 契约执行 → 宿主框架 |
 
 ---
@@ -110,14 +110,14 @@ SpecTest 的分工纪律：**确定性的事 CLI 做，创造性的事 AI 做**�
 | `gen` | 从 AC 生成用例 | `spectest gen -i Q1 --type unit`（交接线：`gen --handoff TEST_HANDOFF.md`，跨目录加 `--project-dir <工作区>`） |
 | `api` | 从 API 契约生成接口测试 | `spectest api -i Q1` |
 | `gap` | 检测覆盖缺口 | `spectest gap -i Q1` |
-| `run` | 执行测试流水线 | `spectest run`（无参 = 全量回归；契约层部署就绪探测，`--strict-deploy` 严格模式） |
+| `run` | 执行测试流水线 | `spectest run`（无参 = 全量回归；契约层部署就绪探测，`--strict-deploy` 严格模式；每轮自动落盘三级报告 SUMMARY/模块级/CASES） |
 | `regress` | 变更后圈定回归范围 | `spectest regress --task Task-001` |
 | `impact` | 分析变更影响 | `spectest impact --task Task-001` |
 | `bug` | 记录/关闭/查看缺陷 | `spectest bug --case-id TS-xxx-AC-001 --title "金额精度丢失"` |
 | `gate` | 质量门禁检查 | `spectest gate -i Q1` |
 | `visual-review` | 视觉模型审查（可选） |
 | `export` | 导出用例合集（多选/全量/按负责人） | `spectest export -i Q1 --units "A,B" --format md` | `spectest visual-review -i Q1 --image base.png --question "符合 UI_SPEC 吗"` |
-| `report` | 生成测试报告 | `spectest report -i Q1` |
+| `report` | 生成测试报告（run 已自动生成，手动可补） | `spectest report -i Q1` |
 | `summary` | 生成测试总结 | `spectest summary -i Q1` |
 | `trend` | 跨迭代趋势分析 | `spectest trend` |
 | `archive` | 期次数据归档 | `spectest archive -i Q1` |
@@ -128,7 +128,7 @@ SpecTest 的分工纪律：**确定性的事 CLI 做，创造性的事 AI 做**�
 
 ### 质量门禁（gate）检查什么
 
-八项检查：Task 关联、覆盖率、规格完备性、执行完备性、通过率、P0 用例、规格漂移、未修复缺陷。有未关闭的缺陷（`bug` 记录）会直接拦截——**闭环修复后 `bug close` 关缺陷，gate 才放行**。
+九项检查：Task 关联、覆盖率、规格完备性、执行完备性、通过率、P0 用例、规格漂移、未修复缺陷、用例 ID 全局唯一（跨套件复用同一 ID 直接拦截）。有未关闭的缺陷（`bug` 记录）会直接拦截——**闭环修复后 `bug close` 关缺陷，gate 才放行**。
 
 ---
 
@@ -141,7 +141,11 @@ SpecTest 的分工纪律：**确定性的事 CLI 做，创造性的事 AI 做**�
 ├── GLOBAL/cases/                # ★ 用例资产唯一居住地（跨期次复用）
 │   └── {端名}/{功能单元}/suites/TS-{端}-{单元}-{类型}/
 ├── iterations/{期次}/           # ★ 执行事实（矩阵/索引/执行记录）
-├── plans/  bugs/  reports/  templates/  fixtures/  archive/  trend/
+├── plans/  bugs/  templates/  fixtures/  archive/  trend/
+├── reports/{期次}/RUN-{runId}/   # ★ 每轮测试三级报告（run 自动落盘，成败都有）
+│   ├── SUMMARY.md                # 总体报告（三层链结论 + 总体统计 + 模块汇总表）
+│   ├── modules/{端}-{单元}.md    # 模块级报告（上：模块统计卡，下：用例明细）
+│   └── CASES.md                  # 一一对应全局明细（每条用例一行）
 ```
 
 ---

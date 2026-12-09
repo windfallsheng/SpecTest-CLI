@@ -85,6 +85,41 @@ export function getGlobalCasesRoot(projectRoot: string): string {
 }
 
 /**
+ * 扫描全量层所有用例 ID → 所在套件目录列表（v0.5.2+ 项目级全局唯一的唯一事实源）。
+ * 同一 caseId 出现在多个套件 = 冲突（apply 拒绝跨套件复用，gate 检查项拦截）。
+ */
+export function scanGlobalCaseIds(projectRoot: string): Map<string, string[]> {
+  const map = new Map<string, string[]>();
+  const root = getGlobalCasesRoot(projectRoot);
+  if (!fs.existsSync(root)) return map;
+  for (const pDir of fs.readdirSync(root, { withFileTypes: true })) {
+    if (!pDir.isDirectory()) continue;
+    for (const uDir of fs.readdirSync(path.join(root, pDir.name), { withFileTypes: true })) {
+      if (!uDir.isDirectory()) continue;
+      const suitesRoot = path.join(root, pDir.name, uDir.name, 'suites');
+      if (!fs.existsSync(suitesRoot)) continue;
+      for (const sDir of fs.readdirSync(suitesRoot, { withFileTypes: true })) {
+        if (!sDir.isDirectory()) continue;
+        const suiteDir = path.join(suitesRoot, sDir.name);
+        const casesDir = path.join(suiteDir, 'cases');
+        if (!fs.existsSync(casesDir)) continue;
+        for (const f of fs.readdirSync(casesDir)) {
+          if (!f.endsWith('.yaml') && !f.endsWith('.yml')) continue;
+          try {
+            const raw = yaml.load(fs.readFileSync(path.join(casesDir, f), 'utf-8'), { schema: yaml.CORE_SCHEMA }) as Record<string, unknown> | null;
+            if (!raw || typeof raw.id !== 'string') continue;
+            const list = map.get(raw.id) ?? [];
+            list.push(suiteDir);
+            map.set(raw.id, list);
+          } catch { /* 损坏用例文件跳过（apply 已报缺） */ }
+        }
+      }
+    }
+  }
+  return map;
+}
+
+/**
  * 单元套件目录（全量层 GLOBAL/cases 优先）
  * 读路径回退旧迭代层 suites（迁移兼容）；写路径永远落全量层。
  */

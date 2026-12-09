@@ -5,6 +5,7 @@ import { ensureProjectRoot, updateContext } from '../core/context.js';
 import { runFrameworkTests } from '../core/framework-run.js';
 import { runStaticVerify } from '../core/static-verify.js';
 import { runContractMatrix } from '../core/contract-runner.js';
+import { generateRunReport, type RunReportFacts } from '../core/run-report.js';
 import { loadConfig } from '../core/config.js';
 import { loadAllMatrices, getIterationDir, getGlobalCasesRoot } from '../core/trace-matrix.js';
 import { listIterationsWithData } from '../core/metrics.js';
@@ -101,6 +102,35 @@ async function runPipeline(
   const config = loadConfig(projectRoot);
   const interactive = options.interactive ?? config.pipeline.interactive;
 
+  // v0.5.2+: 每轮必有报告——收集三层执行事实，流水线结束（无论成败）统一落盘三级报告
+  const runId = `RUN-${Date.now()}`;
+  const startedAt = new Date().toISOString().replace('T', ' ').slice(0, 19);
+  let runEnvs: string[] = [];
+  let staticVerify: { passed: boolean; errorCount: number; warningCount: number } | null = null;
+  let contractEntries: Awaited<ReturnType<typeof runContractMatrix>> = [];
+  let frameworkResult: { framework: string | null; total: number; passed: number; failed: number; skipped: number } | null = null;
+  const finishWithReport = (status: 'done' | 'failed'): 'done' | 'failed' => {
+    const facts: RunReportFacts = {
+      iteration,
+      runId,
+      startedAt,
+      envs: runEnvs,
+      staticVerify,
+      contractResults: contractEntries.map((e) => ({
+        env: e.env, total: e.result.total, passed: e.result.passed, failed: e.result.failed, skippedReasons: e.result.skippedReasons,
+      })),
+      framework: frameworkResult,
+      pipelineStatus: status,
+    };
+    try {
+      const out = generateRunReport(projectRoot, facts);
+      logger.info(`📊 本轮报告: ${out.dir}/SUMMARY.md（总体） + modules/ 模块级 ${out.moduleCount} 份 + CASES.md 一一对应明细`);
+    } catch (e) {
+      logger.warn(`⚠️ 本轮报告生成失败: ${e instanceof Error ? e.message : e}`);
+    }
+    return status;
+  };
+
   // 断点续跑：读取快照跳过已完成层；期次不一致拒绝续跑（防跨期次误接）
   const doneSteps = new Set<number>();
   if (options.resume) {
@@ -132,9 +162,10 @@ async function runPipeline(
   } else {
     if (interactive && !(await askConfirm('执行 层 1/3 静态验证？'))) {
       logger.warn('用户终止流水线。');
-      return 'failed';
+      return finishWithReport('failed');
     }
     const verify = runStaticVerify(projectRoot, iteration);
+    staticVerify = { passed: verify.passed, errorCount: verify.errorCount, warningCount: verify.warningCount };
     console.log('┌─ 层 1/3 静态验证 ─────────────────────────┐');
     console.log(`│  ${verify.passed ? '✅ 通过' : '❌ 未通过'}（${verify.errorCount} error / ${verify.warningCount} warning）`.padEnd(42) + '│');
     console.log('└───────────────────────────────────────────┘');
@@ -142,11 +173,11 @@ async function runPipeline(
       if (interactive) {
         if (!(await askConfirm('静态验证未通过，仍继续 层 2？', false))) {
           logger.warn('用户终止流水线（静态验证未通过）。');
-          return 'failed';
+          return finishWithReport('failed');
         }
       } else {
         logger.error('静态验证未通过，流水线终止（先修复 error 再跑）。');
-        return 'failed';
+        return finishWithReport('failed');
       }
     }
     emitStepDone(1);
@@ -160,19 +191,19 @@ async function runPipeline(
   } else if (interactive && !(await askConfirm('执行 层 2/3 契约执行？'))) {
     logger.warn('用户跳过契约层。');
   } else {
-    const envs = (options.env || config.pipeline.defaultEnv).split(',').map((e) => e.trim()).filter(Boolean);
+    runEnvs = (options.env || config.pipeline.defaultEnv).split(',').map((e) => e.trim()).filter(Boolean);
     const caseIds = options.case?.split(',').map((c) => c.trim()).filter(Boolean);
     const retry = options.retry !== undefined ? Math.max(0, parseInt(options.retry, 10) || 0) : 0;
-    const entries = await runContractMatrix({
+    contractEntries = await runContractMatrix({
       projectRoot,
       iteration,
-      envs,
+      envs: runEnvs,
       priority: options.priority,
       caseIds,
       retry,
       strictDeploy: options.strictDeploy,
     });
-    const executed = entries.filter((e) => e.result.total > 0 || e.result.failures.length > 0);
+    const executed = contractEntries.filter((e) => e.result.total > 0 || e.result.failures.length > 0);
     if (executed.length > 0) {
       console.log('┌─ 层 2/3 契约执行 ─────────────────────────┐');
       for (const e of executed) {
@@ -190,15 +221,15 @@ async function runPipeline(
         if (interactive) {
           if (!(await askConfirm('契约执行失败，仍继续 层 3？', false))) {
             logger.warn('用户终止流水线（契约执行失败）。');
-            return 'failed';
+            return finishWithReport('failed');
           }
         } else {
           logger.error('契约执行失败，流水线终止。');
-          return 'failed';
+          return finishWithReport('failed');
         }
       }
     } else {
-      for (const e of entries) {
+      for (const e of contractEntries) {
         if (e.result.skippedReasons.length > 0) {
           logger.warn(`契约层跳过（${e.env}）：${e.result.skippedReasons[0]}`);
         }
@@ -215,7 +246,7 @@ async function runPipeline(
     console.log('');
     clearRunState(projectRoot);
     emitStepDone(3);
-    return 'done';
+    return finishWithReport('done');
   }
   const framework = await runFrameworkTests({
     projectRoot,
@@ -224,12 +255,13 @@ async function runPipeline(
     extraArgs: options.extraArgs,
   });
   displayFrameworkResult(framework);
-  saveRunRecord(projectRoot, iteration, framework);
+  frameworkResult = { framework: framework.framework, total: framework.total, passed: framework.passed, failed: framework.failed, skipped: framework.skipped };
+  saveRunRecord(projectRoot, iteration, framework, runId);
   clearRunState(projectRoot);
   emitStepDone(3);
 
   // 未接入宿主框架不算绿（防假绿：三层链只跑了前两层时如实报非零）
-  return framework.framework !== null && framework.failed === 0 ? 'done' : 'failed';
+  return finishWithReport(framework.framework !== null && framework.failed === 0 ? 'done' : 'failed');
 }
 
 // ── 步骤隔离协议支撑：状态快照 + 标记输出 ──
@@ -315,7 +347,8 @@ function suiteExists(projectRoot: string, _iteration: string, suiteId: string): 
 function saveRunRecord(
   projectRoot: string,
   iteration: string,
-  result: { framework: string | null; total: number; passed: number; failed: number; skipped: number }
+  result: { framework: string | null; total: number; passed: number; failed: number; skipped: number },
+  runId: string
 ): void {
   if (result.framework === null) return; // 未执行不落记录
   const matrices = loadAllMatrices(projectRoot, iteration);
@@ -329,7 +362,7 @@ function saveRunRecord(
 
   const now = new Date().toISOString();
   const run: TestRun = TestRunSchema.parse({
-    id: `RUN-${Date.now()}`,
+    id: runId,
     suiteId: 'framework-run',
     status: result.failed === 0 ? 'completed' : 'failed',
     startedAt: now,
