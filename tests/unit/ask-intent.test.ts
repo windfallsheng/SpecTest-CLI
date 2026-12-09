@@ -50,6 +50,9 @@ describe('意图词典命中（与 speccore ask 同构评分）', () => {
     ['按交接清单生成用例并跑完门禁', 'full-run', 'high'],
     ['生成用例并执行', 'full-run', 'high'],
     ['按交接清单生成用例', 'gen', 'high'],
+    ['跑带数据库断言的用例', 'run', 'high'],
+    ['数据库状态断言', 'run', 'medium'],
+    ['按依赖顺序跑契约用例', 'contract-run', 'high'],
   ];
 
   it.each(hitCases)('「%s」→ %s（%s）', (input, command, level) => {

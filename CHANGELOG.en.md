@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.8.1 (2026-12-09)
+
+### Changes (ask intent recognition covers v0.8.0 capabilities)
+
+- The ask dictionary adds v0.8.0 trigger words to `run`/`contract-run`: "database assertion" / "DB assertion" / "dependency orchestration" / "dependency order" (both trigger and pattern hits): "run the case with a database assertion" routes straight to run (80% high), "run contract cases in dependency order" still routes to contract-run (contract context wins)
+
+### Tests
+
+- 3 new hitCases rows — database-assertion case run → run high / database state assertion → run medium / dependency-order contract run → contract-run high; full suite 277 passed + 2 conditional skips
+
 ## 0.8.0 (2026-12-09)
 
 ### New features (DB state assertion + case-level dependency orchestration)
