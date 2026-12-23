@@ -118,7 +118,7 @@ The division of labor: **deterministic things are done by the CLI, creative thin
 | Command | Purpose | Example |
 |:---|:---|:---|
 | `ask` | Plain-language smart entry | `spectest ask "run the tests"` |
-| `init` | Initialize the test workspace | `spectest init` |
+| `init` | Initialize the test workspace | `spectest init` (`--register <SpecCore dir>` dual write: global registry + config.yaml project link, zero-guess mutual location) |
 | `iteration create` | Create/bind an iteration | `spectest iteration create -n Q1` (aligned with `speccore iteration create`) |
 | `plan` | Generate a test plan | `spectest plan -i Q1 --goal "order export"` |
 | `gen` | Generate cases from ACs | `spectest gen -i Q1 --type unit` (source-aware: relay auto-carries TECH.md + code_path hints; `--code-dir <dir>` whitebox-scans branches/exceptions/unconventional paths) |

@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import fs from 'fs-extra';
 import path from 'path';
 import os from 'os';
+import yaml from 'js-yaml';
 import {
   collectDocsFacts,
   buildDoc,
@@ -140,6 +141,27 @@ describe('collectDocsFacts：资产事实提取', () => {
     expect(facts.cases).toEqual([]);
     expect(facts.highCases).toEqual([]);
     expect(facts.platforms).toEqual([]);
+  });
+
+  it('独立工作区 + config.yaml 项目级关联：端列表零猜测定位（v0.9.2+）', () => {
+    const root = setupProject();
+    // 独立 SpecCore 项目（与工作区完全分离，不在近旁）
+    const proj = fs.mkdtempSync(path.join(os.tmpdir(), 'spectest-linked-proj-'));
+    fs.ensureDirSync(path.join(proj, '.speccore'));
+    fs.writeFileSync(
+      path.join(proj, '.speccore', 'PROJECT.yaml'),
+      'platforms:\n  - name: booking-service\n    type: backend\n  - name: h5-mobile\n    type: frontend\n  - name: admin-web\n    type: frontend\n',
+      'utf-8'
+    );
+    // 项目级关联（init --register 双写之二）
+    fs.writeFileSync(
+      path.join(root, '.spectest', 'config.yaml'),
+      yaml.dump({ project: { specCoreDir: proj } }),
+      'utf-8'
+    );
+    const facts = collectDocsFacts(root);
+    expect(facts.platforms.sort()).toEqual(['admin-web', 'booking-service', 'h5-mobile']);
+    expect(facts.uncoveredPlatforms).toEqual(['admin-web']);
   });
 });
 

@@ -3,6 +3,7 @@ import fs from 'fs-extra';
 import { Spinner, logger } from '../utils/logger.js';
 import { i18n } from '../i18n/index.js';
 import { ensureProjectRoot, findProjectRoot } from '../core/context.js';
+import { linkSpecCoreDir } from '../core/spec-core-link.js';
 
 /** 版本号从 package.json 动态读取（发版只改一处，杜绝硬编码漂移） */
 const CURRENT_VERSION: string = (() => {
@@ -40,6 +41,14 @@ export async function initCommand(options: InitOptions): Promise<void> {
     const entry = writeRegistryEntry(options.register, projectRoot);
     logger.info(`📇 已登记 SpecTest 工作区映射: ${entry.specCoreDir} → ${entry.spectestDir}`);
     logger.info('   Speccore done 生成交接清单时将在三层解析（配置/约定/注册表）中命中本工作区。');
+    // v0.9.2+: 双写之二——项目级关联（config.yaml project.specCoreDir，供 spectest 正向定位 SpecCore）
+    if (fs.existsSync(spectestDir)) {
+      const linked = linkSpecCoreDir(projectRoot, options.register);
+      logger.info(`🔗 已写入项目级关联: project.specCoreDir = ${linked}`);
+      logger.info('   spectest 读端列表/迭代目录/020-specs 时零猜测定位该 SpecCore 项目。');
+    } else {
+      logger.warn('⚠️  工作区尚未初始化（无 .spectest），仅登记全局注册表；先 spectest init 再 --register 可双写项目级关联。');
+    }
     return;
   }
 

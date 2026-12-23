@@ -42,7 +42,7 @@ npm update -g spectest-cli                       # 升级 CLI 本体到最新版
 spectest init --update                           # 增量刷新项目内命令/Skill 文件（不重置配置）
 spectest init --update --tools cursor,trae       # 同上，只刷新指定工具的命令文件
 
-# ②.5 登记 SpecCore 项目（多项目场景：供 speccore done 交接定位本工作区，可重复覆盖）
+# ②.5 登记 SpecCore 项目（多项目场景，可重复覆盖；v0.9.2+ 双写：全局注册表供 speccore done 反向定位 + 本项目 config.yaml project.specCoreDir 供 spectest 正向定位）
 spectest init --register <SpecCore 项目绝对路径>
 
 # 3. 从规格生成测试用例（CLI 预建骨架，AI 接力填充）
@@ -129,7 +129,7 @@ SpecTest 的分工纪律：**确定性的事 CLI 做，创造性的事 AI 做**�
 | 命令 | 作用 | 一句话示例 |
 |:---|:---|:---|
 | `ask` | 说人话智能入口 | `spectest ask "跑一下测试"` |
-| `init` | 初始化测试工作区 | `spectest init`（`--register <SpecCore 目录>` 登记全局注册表） |
+| `init` | 初始化测试工作区 | `spectest init`（`--register <SpecCore 目录>` 双写：全局注册表 + config.yaml 项目级关联，独立工作区零猜测互定位） |
 | `iteration create` | 创建/绑定期次 | `spectest iteration create -n Q1`（对齐 `speccore iteration create`） |
 | `plan` | 生成测试计划 | `spectest plan -i Q1 --goal "订单导出"` |
 | `gen` | 从 AC 生成用例 | `spectest gen -i Q1 --type unit`（交接线：`gen --handoff TEST_HANDOFF.md`，跨目录加 `--project-dir <工作区>`；源码结合：接力自动带 TECH.md + code_path 提示，`--code-dir <目录>` 白盒扫描分支/异常/非常规线索） |

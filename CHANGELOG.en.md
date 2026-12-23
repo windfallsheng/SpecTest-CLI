@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.9.2 (2026-12-23)
+
+### New (project-level link: zero-guess SpecCore location for independent workspaces)
+
+- **`.spectest/config.yaml` gains `project.specCoreDir`**: when the test workspace is fully separated from the SpecCore project (not inside/nearby), declare the linked SpecCore project root (absolute or workspace-relative); spectest resolves platforms / iteration dir / 020-specs with zero guessing
+- **`spectest init --register <SpecCore dir>` dual write**: global registry (for speccore done reverse lookup, existing) + this workspace's config.yaml `project.specCoreDir` (for spectest forward lookup, new); uninitialized workspaces register the global entry only with an honest hint
+- **Unified resolution chain `resolveSpecCoreDir`**: config project link → nearby lookup (up to 3 levels, fallback) → null with honest report; docs platform extraction and iteration create probing both use it; mixed-layout zero-config behavior unchanged
+- config dot-path gains `project.specCoreDir` (`spectest config set project.specCoreDir <dir>`)
+
+### Tests
+
+- 9 new — spec-core-link unified chain 8 (project check / nearby 3-level / config link priority / stale link fallback / relative path / linkSpecCoreDir preserves config / non-SpecCore error) + docs-gen independent-workspace linked platforms 1; full suite 299 passed + 2 conditional skips; smoke 10 assertions (independent init / dual write / linked iteration hit / linked platforms / mixed-layout fallback)
+
+## 0.9.1 (2026-12-23)
+
+### Fix (init / init --update deploying 0 skills)
+
+- **Skill source dir path mismatch**: original logic only joined `../../.agents/skills` (source-tree layout); the published package files exclude root `.agents` (actually at `dist/.agents/skills`), so `existsSync` was always false and 0 skills were silently deployed. Now dual-form fallback: prefer `dist/.agents/skills` (published form), fall back to repo-root `.agents/skills` (dev form)
+- **slash command source dirs use the same dual-form fallback**: prefer `dist/templates/slash-commands`, fall back to package-root `templates/slash-commands`
+
 ## 0.9.0 (2026-12-09)
 
 ### New (baseline test document set — docs command)

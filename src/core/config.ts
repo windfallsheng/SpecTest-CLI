@@ -40,25 +40,38 @@ export const VisualConfigSchema = z.object({
   model: z.string().default('gpt-4o'),
 });
 
+/**
+ * 关联项目声明（v0.9.2+）：测试工作区独立放置时，声明对应的 SpecCore 项目根，
+ * spectest 读端列表/迭代目录/020-specs 时零猜测定位（init --register 双写之二）。
+ */
+export const ProjectLinkSchema = z.object({
+  /** 关联的 SpecCore 项目根（.speccore/PROJECT.yaml 所在目录，绝对路径或相对工作区） */
+  specCoreDir: z.string().default(''),
+});
+
 const DEFAULT_GATE: GateConfig = { coverageThreshold: 80, passRateThreshold: 90 };
 const DEFAULT_PIPELINE: PipelineConfig = { interactive: false, defaultEnv: 'test' };
 const DEFAULT_VISUAL: VisualConfig = { enabled: false, baseUrl: 'https://api.openai.com/v1', apiKey: '', model: 'gpt-4o' };
+const DEFAULT_PROJECT_LINK: ProjectLinkConfig = { specCoreDir: '' };
 
 export const ProjectConfigSchema = z.object({
   gate: GateConfigSchema.default(DEFAULT_GATE),
   pipeline: PipelineConfigSchema.default(DEFAULT_PIPELINE),
   visual: VisualConfigSchema.default(DEFAULT_VISUAL),
+  project: ProjectLinkSchema.default(DEFAULT_PROJECT_LINK),
 });
 
 export type GateConfig = z.infer<typeof GateConfigSchema>;
 export type PipelineConfig = z.infer<typeof PipelineConfigSchema>;
 export type VisualConfig = z.infer<typeof VisualConfigSchema>;
+export type ProjectLinkConfig = z.infer<typeof ProjectLinkSchema>;
 export type ProjectConfig = z.infer<typeof ProjectConfigSchema>;
 
 export const DEFAULT_CONFIG: ProjectConfig = {
   gate: DEFAULT_GATE,
   pipeline: DEFAULT_PIPELINE,
   visual: DEFAULT_VISUAL,
+  project: DEFAULT_PROJECT_LINK,
 };
 
 export function getConfigPath(projectRoot: string): string {
@@ -71,6 +84,7 @@ function cloneDefault(): ProjectConfig {
     gate: { ...DEFAULT_CONFIG.gate },
     pipeline: { ...DEFAULT_CONFIG.pipeline },
     visual: { ...DEFAULT_CONFIG.visual },
+    project: { ...DEFAULT_CONFIG.project },
   };
 }
 
@@ -108,9 +122,9 @@ export function setConfigValue(
 ): ProjectConfig {
   const config = loadConfig(projectRoot);
   const [section, key] = dotKey.split('.');
-  const target = section === 'gate' ? config.gate : section === 'pipeline' ? config.pipeline : section === 'visual' ? config.visual : null;
+  const target = section === 'gate' ? config.gate : section === 'pipeline' ? config.pipeline : section === 'visual' ? config.visual : section === 'project' ? config.project : null;
   if (!target || !(key in target)) {
-    throw new Error(`未知配置项：${dotKey}（可选：gate.coverageThreshold / gate.passRateThreshold / pipeline.interactive / pipeline.defaultEnv / visual.enabled / visual.baseUrl / visual.apiKey / visual.model）`);
+    throw new Error(`未知配置项：${dotKey}（可选：gate.coverageThreshold / gate.passRateThreshold / pipeline.interactive / pipeline.defaultEnv / visual.enabled / visual.baseUrl / visual.apiKey / visual.model / project.specCoreDir）`);
   }
   (target as Record<string, unknown>)[key] = parseValue(rawValue);
   const next = ProjectConfigSchema.parse(config);

@@ -29,6 +29,7 @@ spectest ask --list     # 列出全部支持的意图类型
 |:---|:---|
 | `-f, --force` | 强制重新初始化 |
 | `-i, --iteration <name>` | 指定期次名称（缺省自动读 `.speccore/local/context.json`） |
+| `--register <specCoreDir>` | 双写登记（v0.9.2+）：全局注册表（供 speccore done 定位本工作区）+ 本项目 `config.yaml` 的 `project.specCoreDir`（供 spectest 正向定位 SpecCore，工作区独立放置零猜测）；不执行初始化 |
 
 ## plan — 生成测试计划
 

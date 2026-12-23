@@ -29,6 +29,7 @@ Creates `.spectest/` (config.yaml, environments, templates, reports…) inside a
 |:---|:---|
 | `-f, --force` | Force re-initialization |
 | `-i, --iteration <name>` | Iteration name (default: auto-detect from `.speccore/local/context.json`) |
+| `--register <specCoreDir>` | Dual write (v0.9.2+): global registry (for speccore done to locate this workspace) + this workspace's `config.yaml` `project.specCoreDir` (for spectest to locate SpecCore, zero-guess for independent workspaces); no initialization performed |
 
 ## plan — generate a test plan
 

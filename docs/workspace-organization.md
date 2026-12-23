@@ -6,7 +6,7 @@
 
 ```
 .spectest/
-├── config.yaml                  # 门禁阈值等标准配置
+├── config.yaml                  # 门禁阈值等标准配置 + project.specCoreDir 项目级关联（v0.9.2+，独立工作区定位 SpecCore）
 ├── local/context.json           # 上下文（当前期次/最近动作）
 ├── environments/{env}.yaml      # 环境配置（baseUrl/auth/数据清理策略）
 ├── fixtures/                    # 测试数据
@@ -94,7 +94,7 @@ iterations/{期次}/
 |:---|:---|
 | `environments/{env}.yaml` | 契约执行环境（baseUrl/auth/清理策略），跨期次共用 |
 | `templates/` | 端专属用例模板与 AI 接力 prompt，跨期次共用 |
-| `config.yaml` | 门禁阈值、流水线三态开关等标准配置 |
+| `config.yaml` | 门禁阈值、流水线三态开关等标准配置 + `project.specCoreDir` 关联的 SpecCore 项目根（v0.9.2+） |
 | `fixtures/` | 测试数据 |
 
 ## 归档与趋势

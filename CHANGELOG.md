@@ -1,5 +1,18 @@
 # 更新日志
 
+## 0.9.2（2026-12-23）
+
+### 新功能（项目级关联：测试工作区独立放置零猜测定位 SpecCore）
+
+- **`.spectest/config.yaml` 新增 `project.specCoreDir`**：测试工作区与 SpecCore 项目完全分离（不在项目内/兄弟目录）时声明关联的 SpecCore 项目根（绝对路径或相对工作区），spectest 读端列表/迭代目录/020-specs 零猜测定位
+- **`spectest init --register <SpecCore 目录>` 双写**：全局注册表（供 speccore done 反向定位，原有）+ 本项目 config.yaml 的 project.specCoreDir（供 spectest 正向定位，新增）；工作区未初始化时仅登记全局注册表并如实提示
+- **统一解析链 `resolveSpecCoreDir`**：config 项目级关联 → 就近向上 3 层兜底 → null 报缺；docs 端列表提取、iteration create 迭代探测统一接入，混放场景零配置行为不回归
+- config 命令点路径新增 `project.specCoreDir`（`spectest config set project.specCoreDir <目录>`）
+
+### 测试
+
+- 新增 9 例——spec-core-link 统一链 8 例（SpecCore 项目校验/就近 3 层/config 关联优先/关联失效回落/相对路径/linkSpecCoreDir 保留配置/非 SpecCore 报错）+ docs-gen 独立工作区关联端列表 1 例，全量 299 通过 + 2 条件跳过；冒烟 10 项（独立工作区 init/--register 双写/关联迭代命中/关联端列表/混放兜底）
+
 ## 0.9.1（2026-12-23）
 
 ### 修复（init / init --update 部署 0 个 Skill）

@@ -1,5 +1,6 @@
 import path from 'path';
 import fs from 'fs-extra';
+import { resolveSpecCoreDir } from './spec-core-link.js';
 
 /**
  * Spec 解析器 —— SpecTest 的闸 2 咬合点
@@ -64,17 +65,30 @@ const SKIP_DIRS = new Set(['overview', 'requirements']);
  * 匹配顺序：精确名 → Iteration- 前缀候选（含 020-specs 才算数）
  */
 export function findIterationDir(projectRoot: string, iteration: string): string | null {
-  const exact = path.join(projectRoot, iteration);
+  // 1. 工作区根下找（.spectest 建在 SpecCore 项目内/迭代目录就在工作区的混放场景）
+  const local = findLocalIterationDir(projectRoot, iteration);
+  if (local) return local;
+  // 2. 关联的 SpecCore 项目下找（config.yaml project.specCoreDir + 就近探测，工作区独立放置零猜测）
+  const specCoreDir = resolveSpecCoreDir(projectRoot);
+  if (specCoreDir && specCoreDir !== projectRoot) {
+    return findLocalIterationDir(specCoreDir, iteration);
+  }
+  return null;
+}
+
+/** 单目录内定位迭代目录（精确名 → Iteration- 前缀候选，含 020-specs 才算数） */
+function findLocalIterationDir(baseDir: string, iteration: string): string | null {
+  const exact = path.join(baseDir, iteration);
   if (fs.existsSync(path.join(exact, '020-specs'))) return exact;
 
-  if (!fs.existsSync(projectRoot)) return null;
-  const entries = fs.readdirSync(projectRoot, { withFileTypes: true });
+  if (!fs.existsSync(baseDir)) return null;
+  const entries = fs.readdirSync(baseDir, { withFileTypes: true });
   const candidates = entries.filter(
     (e) => e.isDirectory() && e.name.startsWith('Iteration-')
   );
 
   for (const c of candidates) {
-    const full = path.join(projectRoot, c.name);
+    const full = path.join(baseDir, c.name);
     if (!fs.existsSync(path.join(full, '020-specs'))) continue;
     const tail = c.name.replace(/^Iteration-\d+-/, '').toLowerCase();
     const needle = iteration.toLowerCase();

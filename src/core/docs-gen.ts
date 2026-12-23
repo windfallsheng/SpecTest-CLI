@@ -2,6 +2,7 @@ import path from 'path';
 import fs from 'fs-extra';
 import yaml from 'js-yaml';
 import { getGlobalCasesRoot } from './trace-matrix.js';
+import { resolveSpecCoreDir } from './spec-core-link.js';
 
 /**
  * docs-gen.ts —— 基线测试文档集生成引擎（v0.9.0）
@@ -101,16 +102,9 @@ export interface DocsFacts {
 // 事实收集
 // ============================================================
 
-/** 向上找 SpecCore 项目根（.speccore/PROJECT.yaml），最多 3 层 */
+/** 定位 SpecCore 项目根（统一解析链：config.yaml project.specCoreDir 优先，就近向上 3 层兜底） */
 function findSpecCoreRoot(projectRoot: string): string | null {
-  let dir = projectRoot;
-  for (let i = 0; i < 3; i++) {
-    if (fs.existsSync(path.join(dir, '.speccore', 'PROJECT.yaml'))) return dir;
-    const parent = path.dirname(dir);
-    if (parent === dir) break;
-    dir = parent;
-  }
-  return null;
+  return resolveSpecCoreDir(projectRoot);
 }
 
 /** 从 PROJECT.yaml 读声明的端列表（读不到返回 []） */
