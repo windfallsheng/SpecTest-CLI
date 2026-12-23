@@ -342,7 +342,14 @@ export function createToolIntegrations(projectRoot: string, toolFilter?: string)
   const filter = toolFilter ? toolFilter.split(',').map(t => t.trim()) : null;
 
   // 1. 部署 .agents/skills/（通用目录，无条件）
-  const srcSkills = path.join(__dirname, '..', '..', '.agents', 'skills');
+  // 源目录双形态（v0.9.1 修复）：发布包为 dist/.agents/skills（__dirname=dist/commands 上跳一层）；
+  // 开发态 ts-node 直跑 src/commands 时为仓库根 .agents/skills（上跳两层）。
+  // 旧版只拼 '../../.agents/skills'，发布包根无 .agents（files 不含），导致部署 0 个 Skill 且静默。
+  const skillsCandidates = [
+    path.join(__dirname, '..', '.agents', 'skills'),
+    path.join(__dirname, '..', '..', '.agents', 'skills'),
+  ];
+  const srcSkills = skillsCandidates.find(c => fs.existsSync(c)) ?? skillsCandidates[1];
   const destSkills = path.join(projectRoot, '.agents', 'skills');
   let skills = 0;
   if (fs.existsSync(srcSkills)) {
@@ -350,6 +357,8 @@ export function createToolIntegrations(projectRoot: string, toolFilter?: string)
     skills = fs.readdirSync(srcSkills).filter(d => {
       try { return fs.statSync(path.join(srcSkills, d)).isDirectory(); } catch { return false; }
     }).length;
+  } else {
+    logger.warn(`⚠️ 未找到 Skill 源目录（${skillsCandidates.join(' / ')}），已跳过 .agents/skills 部署`);
   }
 
   // 2. slash 命令部署到指定工具（qoder 除外）
@@ -357,7 +366,11 @@ export function createToolIntegrations(projectRoot: string, toolFilter?: string)
   const tools = Object.keys(TOOL_DIRS).filter(t =>
     !filter || filter.includes(t) || filter.includes(t.replace('-cn', ''))
   );
-  const srcCmds = path.join(__dirname, '..', '..', 'templates', 'slash-commands');
+  const cmdsCandidates = [
+    path.join(__dirname, '..', 'templates', 'slash-commands'),
+    path.join(__dirname, '..', '..', 'templates', 'slash-commands'),
+  ];
+  const srcCmds = cmdsCandidates.find(c => fs.existsSync(c)) ?? cmdsCandidates[1];
   if (fs.existsSync(srcCmds)) {
     const cmdFiles = fs.readdirSync(srcCmds).filter(f => f.endsWith('.md'));
     for (const tool of tools) {

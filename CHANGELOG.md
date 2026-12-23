@@ -1,5 +1,13 @@
 # 更新日志
 
+## 0.9.1（2026-12-23）
+
+### 修复（init / init --update 部署 0 个 Skill）
+
+- **Skill 源目录路径错位**：原逻辑只拼 `../../.agents/skills`（源码树布局），发布包 files 不含根 `.agents`（实际在 `dist/.agents/skills`），导致 `existsSync` 恒 false、静默部署 0 个 Skill。改为双形态候选回退：优先 `dist/.agents/skills`（发布形态），回退仓库根 `.agents/skills`（开发形态）
+- **slash 命令源目录同样双形态回退**：`dist/templates/slash-commands` 优先，包根 `templates/slash-commands` 回退
+- **0 部署告警**：源目录均不存在时输出 ⚠️ 告警，不再静默跳过
+
 ## 0.9.0（2026-12-09）
 
 ### 新功能（基线测试文档集 docs 命令）
