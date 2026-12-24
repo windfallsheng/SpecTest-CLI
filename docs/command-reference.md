@@ -96,6 +96,7 @@ spectest gen --handoff ./Iteration-Q1/TEST_HANDOFF.md  # 消费 SpecCore 交接�
 ```bash
 spectest run                    # 全量回归
 spectest run -i Q1              # 单期次
+spectest run -i Q1 --scope done # 只跑 SpecCore 已开发完成的功能单元（030-tasks 全部 done）
 spectest run -i Q1 -s TS-xxx    # 单套件
 spectest run --interactive      # 每层停下确认
 spectest run -i Q1 --priority high --env sit   # SIT 冒烟：只跑 P0 契约用例

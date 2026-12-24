@@ -125,7 +125,7 @@ The division of labor: **deterministic things are done by the CLI, creative thin
 | `api` | Generate API tests from contracts | `spectest api -i Q1` |
 | `gap` | Detect coverage gaps | `spectest gap -i Q1` |
 | `coverage` | Coverage-driven case completion | `spectest coverage -i Q1` (host-framework tests with coverage → uncovered-branch list md+html → AI relay to fill) |
-| `run` | Run the test pipeline | `spectest run` (no args = full regression; `--unit` module narrowing; `--smoke` P0 smoke fast pass; `--ai` AI visual script; `--case-file` external case file direct run; auto-writes three-level reports SUMMARY/module/CASES every round in md + html) |
+| `run` | Run the test pipeline | `spectest run` (no args = full regression; `--unit` module narrowing; `--smoke` P0 smoke fast pass; `--ai` AI visual script; `--case-file` external case file direct run; `--scope done` only SpecCore completed units; auto-writes three-level reports SUMMARY/module/CASES every round in md + html) |
 | `regress` | Scope the regression after a change | `spectest regress --task Task-001` |
 | `impact` | Analyze change impact | `spectest impact --task Task-001` |
 | `bug` | Record/close/list defects | `spectest bug --case-id TS-xxx-AC-001 --title "amount precision lost"` |

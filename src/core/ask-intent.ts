@@ -74,8 +74,8 @@ const TEST_COMMAND_MAPPINGS: TestCommandMapping[] = [
     id: 'run',
     intent: 'run',
     priority: 100,
-    triggers: ['跑测试', '执行测试', '运行测试', '跑一下测试', '跑一遍测试', '测试跑起来', '执行用例', '冒烟测试', '跑冒烟', '冒烟验证', 'AI 视觉验证', 'AI 验证', '数据库断言', 'DB 断言', '依赖编排', '依赖顺序'],
-    patterns: ['跑(.+)?测试', '执行(.+)?测试', '运行(.+)?测试', '冒烟(.+)?', 'AI(.+)?(视觉)?验证', '(数据库|DB)(.{0,6})断言', '(依赖编排|依赖顺序)'],
+    triggers: ['跑测试', '执行测试', '运行测试', '跑一下测试', '跑一遍测试', '测试跑起来', '执行用例', '冒烟测试', '跑冒烟', '冒烟验证', 'AI 视觉验证', 'AI 验证', '数据库断言', 'DB 断言', '依赖编排', '依赖顺序', '全量测试', '全量回归', '跑全量', '全量跑', '只测', '只测试', '测一下', '测试一下', '测测', '开发完成'],
+    patterns: ['跑(.+)?测试', '执行(.+)?测试', '运行(.+)?测试', '冒烟(.+)?', 'AI(.+)?(视觉)?验证', '(数据库|DB)(.{0,6})断言', '(依赖编排|依赖顺序)', '全量(测试|回归|跑)', '(只)?测(试)?(一下)?(.{0,10}?)?(模块|功能)', '(刚|这次|本次|最近)(.{0,10})开发(完成|完|好)(.{0,6})(模块|功能)?'],
     description: '执行测试流水线 — 静态验证 → 契约执行 → 宿主框架（三层链先轻后重）',
     example: 'spectest run -i Q1',
   },
@@ -424,6 +424,13 @@ function extractTestParams(input: string): Record<string, string> {
   // 功能单元（gen 上下文：「单元 yudingguanli」）
   const unitMatch = input.match(/单元[：:\s]*([^\s,，]+)/) || input.match(/(?:-u|--unit)[=\s]+(\S+)/);
   if (unitMatch) params.unit = unitMatch[1];
+
+  // v0.9.3+: 完成状态圈定优先（「测这次开发完成的模块」→ run --scope done，不再提取模块名）
+  if (/(开发完成|开发完|刚开发|已开发|完成的任务|完成的模块)/.test(input)) params.scopeDone = 'true';
+
+  // v0.9.3+: 模块名圈定（run 上下文：「只测预订管理模块」「测一下登录功能」）
+  const unitCtxMatch = input.match(/(?:只测(?:试)?|测试一下|测一下|测)\s*([^,，。]{1,20}?)\s*(?:模块|功能)/);
+  if (unitCtxMatch && unitCtxMatch[1] && unitCtxMatch[1].trim() && !params.scopeDone) params.unit = unitCtxMatch[1].trim();
 
   // v0.6.0+: 测试方式开关（run 上下文：冒烟 / AI 视觉验证）
   if (input.includes('冒烟')) params.smoke = 'true';

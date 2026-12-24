@@ -136,7 +136,7 @@ SpecTest 的分工纪律：**确定性的事 CLI 做，创造性的事 AI 做**�
 | `api` | 从 API 契约生成接口测试 | `spectest api -i Q1` |
 | `gap` | 检测覆盖缺口 | `spectest gap -i Q1` |
 | `coverage` | 覆盖率驱动补用例 | `spectest coverage -i Q1`（宿主框架测试带覆盖率 → 未覆盖分支清单 md+html → AI 接力补测） |
-| `run` | 执行测试流水线 | `spectest run`（无参 = 全量回归；`--unit` 模块级过滤全链收窄；`--smoke` 冒烟 P0 快跑；`--ai` AI 视觉验证剧本；`--case-file` 外部案例文件直跑；每轮自动落盘三级报告 SUMMARY/模块级/CASES，md + html 双格式） |
+| `run` | 执行测试流水线 | `spectest run`（无参 = 全量回归；`--unit` 模块级过滤全链收窄；`--smoke` 冒烟 P0 快跑；`--ai` AI 视觉验证剧本；`--case-file` 外部案例文件直跑；`--scope done` 只跑 SpecCore 已开发完成的功能单元；每轮自动落盘三级报告 SUMMARY/模块级/CASES，md + html 双格式） |
 | `regress` | 变更后圈定回归范围 | `spectest regress --task Task-001` |
 | `impact` | 分析变更影响 | `spectest impact --task Task-001` |
 | `bug` | 记录/关闭/查看缺陷 | `spectest bug --case-id TS-xxx-AC-001 --title "金额精度丢失"` |

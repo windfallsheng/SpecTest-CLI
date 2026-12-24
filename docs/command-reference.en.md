@@ -92,6 +92,7 @@ The contract layer supports per-case `dependsOn` dependency ordering (topologica
 ```bash
 spectest run                    # full regression
 spectest run -i Q1              # single iteration
+spectest run -i Q1 --scope done # only SpecCore completed units (all done in 030-tasks)
 spectest run -i Q1 -s TS-xxx    # single suite
 spectest run --interactive      # confirm per layer
 spectest run -i Q1 --priority high --env sit   # SIT smoke: P0 contract cases only

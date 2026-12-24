@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.9.3 (2026-12-24)
+
+### New (speccore development → spectest testing closed loop)
+
+- **ask trigger reinforcement**: "全量测试 / 全量回归" (full test/full regression) → `run` full regression (no longer misrouted to regress); "只测/测一下/测试一下 XX 模块" → `run --unit` with automatic module name extraction
+- **`spectest run -i <iteration> --scope done` completion scoping**: reads SpecCore 030-tasks `.meta/status` (group + subtask level); only strictly-completed units (all done) enter the test scope, each advancing the three-layer chain; natural language "测这次开发完成的模块" goes straight there
+- Strict completion: any non-done subtask disqualifies the unit; missing 030-tasks / no completed units / completed units without 020-specs specs are reported honestly, never invented
+- Single source of truth in SpecCore: located via project.specCoreDir (v0.9.2), zero guessing for independent workspaces
+
+### Tests
+
+- 11 new — spec-core-tasks completion reading 5 (strict judgment / honest missing / linked locating) + ask-intent triggers 5 + param extraction 1; full suite 310 passed + 2 conditional skips; smoke v093 10 assertions all green (triggers 4 / scoping & leak guard 3 / missing report / help)
+
 ## 0.9.2 (2026-12-23)
 
 ### New (project-level link: zero-guess SpecCore location for independent workspaces)

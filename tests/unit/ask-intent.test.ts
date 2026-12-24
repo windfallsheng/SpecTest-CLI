@@ -53,6 +53,11 @@ describe('意图词典命中（与 speccore ask 同构评分）', () => {
     ['跑带数据库断言的用例', 'run', 'high'],
     ['数据库状态断言', 'run', 'medium'],
     ['按依赖顺序跑契约用例', 'contract-run', 'high'],
+    ['全量测试', 'run', 'high'],
+    ['全量回归', 'run', 'high'],
+    ['只测试预订管理模块', 'run', 'high'],
+    ['测一下登录功能', 'run', 'high'],
+    ['测试刚开发完成的模块', 'run', 'high'],
     ['生成测试文档', 'docs', 'high'],
     ['出冒烟集', 'docs', 'high'],
     ['测试策略总纲', 'docs', 'high'],
@@ -100,6 +105,17 @@ describe('参数提取（全局正则，不依赖 pattern 捕获组）', () => {
     const [r] = recognizeTestIntent('改了 Task-001 的代码跑回归，迭代 Q1');
     expect(r.extractedParams.task).toBe('Task-001');
     expect(r.extractedParams.iteration).toBe('Q1');
+  });
+
+  it('提取模块名 + 完成状态圈定（v0.9.3+）', () => {
+    const [a] = recognizeTestIntent('只测试预订管理模块');
+    expect(a.extractedParams.unit).toBe('预订管理');
+    const [b] = recognizeTestIntent('测一下登录功能');
+    expect(b.extractedParams.unit).toBe('登录');
+    // 完成状态圈定优先：不提取模块名，scopeDone = true
+    const [c] = recognizeTestIntent('测试刚开发完成的模块');
+    expect(c.extractedParams.scopeDone).toBe('true');
+    expect(c.extractedParams.unit).toBeUndefined();
   });
 
   it('提取 env / suite', () => {

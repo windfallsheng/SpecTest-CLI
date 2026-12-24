@@ -1,7 +1,7 @@
 import path from 'path';
 import fs from 'fs-extra';
 import { logger } from '../utils/logger.js';
-import { ensureProjectRoot, updateContext } from '../core/context.js';
+import { ensureProjectRoot, loadContext, updateContext } from '../core/context.js';
 import { runFrameworkTests } from '../core/framework-run.js';
 import { runStaticVerify } from '../core/static-verify.js';
 import { runContractMatrix, type ExecutableCase } from '../core/contract-runner.js';
@@ -10,6 +10,8 @@ import { generateRunReport, type RunReportFacts } from '../core/run-report.js';
 import { loadConfig } from '../core/config.js';
 import { loadAllMatrices, getIterationDir, getGlobalCasesRoot } from '../core/trace-matrix.js';
 import { listIterationsWithData } from '../core/metrics.js';
+import { scanSpecIndex } from '../core/spec-reader.js';
+import { collectDoneUnits } from '../core/spec-core-tasks.js';
 import { TestRunSchema, type TestRun } from '../core/schemas/test-suite.schema.js';
 
 export interface RunOptions {
@@ -43,6 +45,8 @@ export interface RunOptions {
   platform?: string;
   /** 断点续跑（步骤隔离协议）：跳过状态快照中已完成的层 */
   resume?: boolean;
+  /** v0.9.3+: 完成状态圈定（--scope done）：只跑 SpecCore 中已开发完成的功能单元 */
+  scope?: string;
 }
 
 /**
@@ -57,6 +61,12 @@ export async function runCommand(options: RunOptions): Promise<void> {
   // 无参 = 全量回归（跨期次）；指定 -i = 单期次流水线。不 fallback 当前期次
   // （context.currentIteration 只反映最近一次 gen/run，不能替用户决定回归范围）
   const iteration = options.iteration;
+
+  // v0.9.3+: --scope done 完成状态圈定：只跑 SpecCore 已开发完成的功能单元
+  if (options.scope === 'done') {
+    await runScopeDone(projectRoot, iteration, options);
+    return;
+  }
 
   // ── 全量回归：未指定期次时跨期次逐期推进三层链（用例资产全量层、事实按期次回填） ──
   if (!iteration) {
@@ -94,6 +104,60 @@ export async function runCommand(options: RunOptions): Promise<void> {
   const result = await runPipeline(projectRoot, iteration, options, true);
   updateContext({ currentIteration: iteration, lastAction: `run:${iteration}` });
   if (result === 'failed') process.exitCode = 1;
+}
+
+/**
+ * v0.9.3+: --scope done —— 完成状态圈定
+ *
+ * 单一事实源在 SpecCore：读 030-tasks 的 .meta/status（组级 + 子任务级），
+ * 严格完成（全部 done）的功能单元才进测试范围，逐个单元推进三层链。
+ * 报缺不脑补：无完成单元 / 完成单元无 020-specs 规格一律如实报告，不猜。
+ */
+async function runScopeDone(
+  projectRoot: string,
+  iteration: string | undefined,
+  options: RunOptions,
+): Promise<void> {
+  const ctx = loadContext(projectRoot);
+  const iter = iteration || ctx.currentIteration;
+  if (!iter) {
+    logger.error('--scope done 需要指定期次：spectest run -i <期次> --scope done');
+    process.exit(1);
+  }
+
+  const doneUnits = collectDoneUnits(projectRoot, iter);
+  if (doneUnits.length === 0) {
+    logger.error(`--scope done：期次 ${iter} 没有已开发完成的功能单元（030-tasks 不存在或全部非 done）。`);
+    logger.error('提示：请先在 speccore 里执行开发（speccore ask "把这次迭代的任务开发完成"），完成后再跑。');
+    process.exit(1);
+  }
+
+  // 完成单元须在 020-specs 有真实规格（目录名对齐），缺失的如实跳过，不脑补
+  const index = scanSpecIndex(projectRoot, iter);
+  const specUnits = new Set(index.entries.map((e) => e.unitName));
+  const targets = doneUnits.filter((u) => specUnits.has(u));
+  const missing = doneUnits.filter((u) => !specUnits.has(u));
+  if (missing.length > 0) {
+    logger.warn(`⚠️  ${missing.length} 个完成单元无 020-specs 规格，跳过：${missing.join('、')}（报缺不脑补）`);
+  }
+  if (targets.length === 0) {
+    logger.error('--scope done：完成单元均无 020-specs 规格，无法圈定测试范围。');
+    process.exit(1);
+  }
+
+  logger.info(`🎯 完成状态圈定：${targets.length} 个已完成功能单元 → ${targets.join('、')}`);
+  clearRunState(projectRoot); // 批处理不参与步骤隔离，清残留快照防误续
+  let allOk = true;
+  for (const unit of targets) {
+    console.log('');
+    logger.info(`── 单元 ${unit} ──`);
+    const r = await runPipeline(projectRoot, iter, { ...options, unit, resume: false, interactive: false }, true);
+    if (r !== 'done') allOk = false;
+    else console.log(`[SPECTEST_STEP_DONE: 单元 ${unit} 测试完成]`);
+  }
+  updateContext({ currentIteration: iter, lastAction: `run:${iter}--scope-done` });
+  console.log('');
+  if (!allOk) process.exitCode = 1;
 }
 
 /**

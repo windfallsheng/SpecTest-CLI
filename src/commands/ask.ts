@@ -239,6 +239,7 @@ async function executeIntent(id: string, p: Record<string, any>): Promise<void> 
         caseFile: p.caseFile,
         smoke: p.smoke === 'true',
         ai: p.ai === 'true',
+        scope: p.scopeDone === 'true' ? 'done' : undefined,
       });
       break;
     }
@@ -359,7 +360,7 @@ function buildCliArgs(id: string, p: Record<string, any>): string {
     case 'api': flag('-i', p.iteration); flag('-p', p.platform); break;
     case 'coverage': flag('-i', p.iteration); break;
     case 'gap': flag('-i', p.iteration); break;
-    case 'run': flag('-i', p.iteration); flag('-u', p.unit); flag('-p', p.platform); flag('--suite', p.suite); flag('--case-file', p.caseFile); if (p.smoke === 'true') parts.push('--smoke'); if (p.ai === 'true') parts.push('--ai'); break;
+    case 'run': flag('-i', p.iteration); flag('-u', p.unit); flag('-p', p.platform); flag('--suite', p.suite); flag('--case-file', p.caseFile); if (p.smoke === 'true') parts.push('--smoke'); if (p.ai === 'true') parts.push('--ai'); if (p.scopeDone === 'true') parts.push('--scope done'); break;
     case 'verify': flag('-i', p.iteration); flag('-p', p.platform); break;
     case 'contract-run': flag('-i', p.iteration); flag('--env', p.env); break;
     case 'regress': flag('-i', p.iteration); flag('--task', p.task); break;

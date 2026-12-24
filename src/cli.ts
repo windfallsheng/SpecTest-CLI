@@ -174,6 +174,7 @@ program
   .option('--case-file <path>', '外部案例文件直跑：单用例 YAML / cases 列表（校验 + 项目内 ID 全局查重后只跑契约层，报告单独成节）')
   .option('-p, --platform <name>', '外部案例挂载端（缺省从用例 ID 提取）')
   .option('--smoke', '冒烟模式：契约层收窄 P0 高优先级快跑，宿主框架层跳过')
+  .option('--scope <scope>', '完成状态圈定（v0.9.3+）：done = 只跑 SpecCore 中已开发完成的功能单元（需 -i 期次）')
   .option('--ai', 'AI 视觉验证开关：报告附验证剧本 AI_PLAYBOOK.md，执行结论写入 AI_RESULT.md 后重跑即并入')
   .action(runCommand);
 
