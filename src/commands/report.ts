@@ -4,7 +4,7 @@ import yaml from 'js-yaml';
 import { Spinner, logger } from '../utils/logger.js';
 import { ensureProjectRoot, loadContext } from '../core/context.js';
 import { aggregateIterationMetrics } from '../core/metrics.js';
-import { loadAllMatrices, getUnitSuitesDir, getGlobalCasesRoot } from '../core/trace-matrix.js';
+import { loadAllMatrices, getUnitSuitesDir, getIterationCasesRoot, getGlobalCasesRoot } from '../core/trace-matrix.js';
 import { TestSuiteSchema } from '../core/schemas/test-suite.schema.js';
 
 export interface ReportOptions {
@@ -52,11 +52,12 @@ const STATUS_LABEL: Record<string, string> = {
   skipped: '跳过', blocked: '阻塞',
 };
 
-/** 按负责人聚合全量层套件事实（按期次过滤；损坏套件跳过，报缺不脑补） */
+/** 按负责人聚合本迭代套件事实（v0.9.4+ 迭代层 cases 优先，回退 GLOBAL；损坏套件跳过，报缺不脑补） */
 function collectOwnerStats(
   projectRoot: string, iteration: string
 ): { owner: string; suites: number; cases: number; avgPassRate: number | null }[] {
-  const root = getGlobalCasesRoot(projectRoot);
+  const iterCases = getIterationCasesRoot(projectRoot, iteration);
+  const root = fs.existsSync(iterCases) ? iterCases : getGlobalCasesRoot(projectRoot);
   if (!fs.existsSync(root)) return [];
   const map = new Map<string, { suites: number; cases: number; passRateSum: number; passRateCount: number }>();
   for (const pd of fs.readdirSync(root, { withFileTypes: true })) {

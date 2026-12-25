@@ -8,7 +8,7 @@ import { runContractMatrix, type ExecutableCase } from '../core/contract-runner.
 import { loadExternalCases } from '../core/external-cases.js';
 import { generateRunReport, type RunReportFacts } from '../core/run-report.js';
 import { loadConfig } from '../core/config.js';
-import { loadAllMatrices, getIterationDir, getGlobalCasesRoot } from '../core/trace-matrix.js';
+import { loadAllMatrices, getIterationDir, getIterationCasesRoot, getGlobalCasesRoot } from '../core/trace-matrix.js';
 import { listIterationsWithData } from '../core/metrics.js';
 import { scanSpecIndex } from '../core/spec-reader.js';
 import { collectDoneUnits } from '../core/spec-core-tasks.js';
@@ -453,9 +453,10 @@ async function askConfirm(question: string, defaultYes = true): Promise<boolean>
   });
 }
 
-/** 套件存在性检查（全量层 GLOBAL/cases 扫描） */
-function suiteExists(projectRoot: string, _iteration: string, suiteId: string): boolean {
-  const casesRoot = getGlobalCasesRoot(projectRoot);
+/** 套件存在性检查（v0.9.4+: 本迭代 cases 优先，回退 GLOBAL 兼容） */
+function suiteExists(projectRoot: string, iteration: string, suiteId: string): boolean {
+  const iterCases = getIterationCasesRoot(projectRoot, iteration);
+  const casesRoot = fs.existsSync(iterCases) ? iterCases : getGlobalCasesRoot(projectRoot);
   if (!fs.existsSync(casesRoot)) return false;
   for (const pd of fs.readdirSync(casesRoot, { withFileTypes: true })) {
     if (!pd.isDirectory()) continue;

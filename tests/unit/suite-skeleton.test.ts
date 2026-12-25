@@ -166,7 +166,7 @@ describe('applyGeneratedCases 回写', () => {
   });
 });
 
-describe('全量层增量复用（GLOBAL/cases）', () => {
+describe('迭代层增量复用（iterations/{迭代}/cases，v0.9.4+）', () => {
   beforeEach(() => { root = buildMockSpecCore(); });
   afterEach(() => { fs.removeSync(root); });
 
@@ -175,7 +175,7 @@ describe('全量层增量复用（GLOBAL/cases）', () => {
     writeCase(suiteDir, caseId, [`AC-${caseId.split('-AC-').pop()}`]);
   }
 
-  it('已有用例且 spec 未变 → reused=true，且 GLOBAL 资产不动', () => {
+  it('已有用例且 spec 未变 → reused=true，且本迭代 cases 资产不动', () => {
     const r1 = prebuildSuites(root, ITERATION);
     const p1 = r1.prepared.find(x => x.unit === 'booking')!;
     expect(p1.reused).toBe(false);
@@ -210,7 +210,7 @@ describe('全量层增量复用（GLOBAL/cases）', () => {
     expect(p2.existingCaseCount).toBe(1);
   });
 
-  it('跨期次复用：Q2 同单元同 spec → 复用 Q1 已建用例', () => {
+  it('跨期次继承：Q2 同单元同 spec → 从 Q1 继承用例副本到本迭代 cases', () => {
     const r1 = prebuildSuites(root, ITERATION);
     const p1 = r1.prepared.find(x => x.unit === 'booking')!;
     buildCase(p1.suiteDir, 'TS-h5-mobile-booking-unit-AC-001');
@@ -230,12 +230,31 @@ describe('全量层增量复用（GLOBAL/cases）', () => {
     expect(p2.reused).toBe(true);
     expect(p2.acChanged).toBe(false);
     expect(p2.existingCaseCount).toBe(1);
-    // 用例资产仍在 GLOBAL（唯一居住地）
+    // v0.9.4+: 用例资产按迭代存放——Q2 的套件目录落在 Q2 迭代 cases 下（继承副本）
+    expect(p2.suiteDir).toContain(path.join(q2, 'cases'));
     expect(fs.existsSync(path.join(p2.suiteDir, 'cases', 'TS-h5-mobile-booking-unit-AC-001.yaml'))).toBe(true);
   });
 
-  it('旧数据迁移：迭代层 suites → GLOBAL/cases（幂等 move）', () => {
-    // 手工造旧迭代层 suites（迁移前形态：.spectest/iterations/{期次}/{端}/{单元}/suites）
+  it('旧数据迁移：GLOBAL/cases → 本迭代 cases（幂等 move）', () => {
+    // 手工造旧全量层 GLOBAL/cases（v0.9.3 及以前形态）
+    const globalLegacy = path.join(
+      root, '.spectest', 'GLOBAL', 'cases', 'h5-mobile', 'booking', 'suites', 'TS-h5-mobile-booking-legacy'
+    );
+    fs.outputFileSync(path.join(globalLegacy, 'SUITE.yaml'), 'id: TS-h5-mobile-booking-legacy\n');
+    fs.outputFileSync(path.join(globalLegacy, 'cases', 'old-case.yaml'), 'id: old-case\n');
+
+    prebuildSuites(root, ITERATION);
+
+    const moved = path.join(
+      root, '.spectest', 'iterations', ITERATION, 'cases', 'h5-mobile', 'booking', 'suites', 'TS-h5-mobile-booking-legacy'
+    );
+    expect(fs.existsSync(path.join(moved, 'SUITE.yaml'))).toBe(true);
+    expect(fs.existsSync(path.join(moved, 'cases', 'old-case.yaml'))).toBe(true);
+    expect(fs.existsSync(globalLegacy)).toBe(false);
+  });
+
+  it('旧数据迁移：迭代层 suites → 本迭代 cases（幂等 move）', () => {
+    // 手工造旧迭代层 suites（更早期形态：.spectest/iterations/{期次}/{端}/{单元}/suites）
     const legacy = path.join(
       root, '.spectest', 'iterations', ITERATION, 'h5-mobile', 'booking', 'suites', 'TS-h5-mobile-booking-legacy'
     );
@@ -245,7 +264,7 @@ describe('全量层增量复用（GLOBAL/cases）', () => {
     prebuildSuites(root, ITERATION);
 
     const moved = path.join(
-      root, '.spectest', 'GLOBAL', 'cases', 'h5-mobile', 'booking', 'suites', 'TS-h5-mobile-booking-legacy'
+      root, '.spectest', 'iterations', ITERATION, 'cases', 'h5-mobile', 'booking', 'suites', 'TS-h5-mobile-booking-legacy'
     );
     expect(fs.existsSync(path.join(moved, 'SUITE.yaml'))).toBe(true);
     expect(fs.existsSync(path.join(moved, 'cases', 'old-case.yaml'))).toBe(true);

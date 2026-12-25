@@ -379,7 +379,7 @@ program.addHelpText('beforeAll', `
   20. archive      → 迭代测试数据归档（快照随附用例副本）
   21. status       → 查看测试状态
 
-用例资产全量层：.spectest/GLOBAL/cases 跨期次复用；迭代层只留 matrix 执行事实。
+用例资产按迭代存放：.spectest/iterations/{期次}/cases（与 speccore 迭代一一对应，gen 时自动从 GLOBAL 旧数据/其他迭代迁移继承）；矩阵执行事实同层存放。
 
 示例：
   spectest ask "跑一下测试"

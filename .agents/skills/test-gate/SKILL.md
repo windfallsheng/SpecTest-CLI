@@ -26,3 +26,13 @@ disable-model-invocation: false
 
 - 放行唯一依据：error 级检查全部通过；warning 级列出但不拦截
 - 拦截后：向用户列明全部 error → 修复 → 重跑 gate，禁止跳过
+
+## 修复→回归循环剧本（v0.9.4+，门禁拦截必执行）
+
+gate 失败输出带 `[SPECTEST_FIX_LOOP]` 标记，宿主 AI 必须按剧本循环，不得停在「测试失败」报告上：
+
+1. 【定位】读失败检查项 details 清单，确定失败用例/缺陷归属的 Task
+2. 【回修】回 SpecCore 侧修复：`speccore task new -t bugfix --feature <功能单元> <修复描述>` → analyze/execute → pr
+3. 【回归】回 SpecTest 侧：`spectest regress -i <期次> --task <Task-ID>`（失败用例定向回归）或全量 `spectest run -i <期次> --pipeline`
+4. 【再门禁】重新 `spectest gate -i <期次>` 判定
+5. 【循环】仍有 error 重复 2→4；达到修复轮数上限（默认 3，交接清单 max_fix_rounds）后，把剩余失败清单汇报用户（`spectest bug list` 遗留缺陷），不得无限循环

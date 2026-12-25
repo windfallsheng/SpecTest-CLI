@@ -4,7 +4,7 @@ import crypto from 'crypto';
 import yaml from 'js-yaml';
 import { scanSpecIndex, buildSuiteId, findIterationDir, type ACItem } from './spec-reader.js';
 import { resolveSuiteOwner } from './staffing.js';
-import { ensureUnitMatrix, getIterationDir, getGlobalCasesRoot } from './trace-matrix.js';
+import { ensureUnitMatrix, getIterationDir, getIterationCasesRoot, getGlobalCasesRoot } from './trace-matrix.js';
 import { TestSuiteSchema, type TestSuite } from './schemas/test-suite.schema.js';
 
 /**
@@ -66,42 +66,112 @@ export interface SkeletonResult {
 }
 
 export function getSuiteDir(
-  projectRoot: string, _iteration: string, platform: string, unitSlug: string, suiteId: string
+  projectRoot: string, iteration: string, platform: string, unitSlug: string, suiteId: string
 ): string {
-  // 全量层：用例资产落 GLOBAL/cases（期次目录只留 matrix 执行事实）
-  return path.join(getGlobalCasesRoot(projectRoot), platform, unitSlug, 'suites', suiteId);
+  // v0.9.4+: 用例资产按迭代存放——.spectest/iterations/{迭代}/cases（与 speccore 迭代一一对应）
+  return path.join(getIterationCasesRoot(projectRoot, iteration), platform, unitSlug, 'suites', suiteId);
 }
 
 /**
- * 迁移：迭代层旧 suites → 全量层 GLOBAL/cases（幂等）
- * GLOBAL 无对应套件 → move；两边都有 → 旧目录备份 .legacy-*（以 GLOBAL 为准，不丢数据）。
+ * v0.9.4+: 旧数据迁移——GLOBAL/cases 与旧迭代层 suites → 本迭代 cases（幂等）。
+ * 迁移方向反转（此前是迭代层→GLOBAL）：用例资产按迭代存放，与 speccore 迭代一一对应。
+ * - 本迭代 cases 无对应套件 → move（GLOBAL 旧数据一次性搬入）
+ * - 两边都有 → 旧侧备份 .legacy-*（以本迭代 cases 为准，不丢数据）
+ * - 其他迭代 cases 中本迭代矩阵需要的套件 → copy 继承副本（不动源迭代）
  */
 export function migrateLegacySuites(
-  projectRoot: string, iteration: string
-): { moved: string[]; backedUp: string[] } {
+  projectRoot: string, iteration: string, wantedSet?: Set<string>
+): { moved: string[]; backedUp: string[]; inherited: string[] } {
   const moved: string[] = [];
   const backedUp: string[] = [];
+  const inherited: string[] = [];
   const iterDir = getIterationDir(projectRoot, iteration);
-  if (!fs.existsSync(iterDir)) return { moved, backedUp };
 
-  for (const pd of fs.readdirSync(iterDir, { withFileTypes: true })) {
-    if (!pd.isDirectory() || pd.name === 'matrix') continue;
-    for (const ud of fs.readdirSync(path.join(iterDir, pd.name), { withFileTypes: true })) {
-      if (!ud.isDirectory()) continue;
-      const legacySuites = path.join(iterDir, pd.name, ud.name, 'suites');
-      if (!fs.existsSync(legacySuites)) continue;
-      const globalSuites = path.join(getGlobalCasesRoot(projectRoot), pd.name, ud.name, 'suites');
-      if (!fs.existsSync(globalSuites)) {
-        fs.ensureDirSync(path.dirname(globalSuites));
-        fs.moveSync(legacySuites, globalSuites);
-        moved.push(`${pd.name}/${ud.name}`);
-      } else {
-        fs.moveSync(legacySuites, `${legacySuites}.legacy-${Date.now()}`);
-        backedUp.push(`${pd.name}/${ud.name}`);
+  // 本迭代涉及的 (端, 单元) 集合——优先用调用方传入的 spec 单元集合（矩阵尚未建立时可用），
+  // 缺省退化为扫描迭代目录（矩阵已建场景；目录不存在则空集）
+  const wanted = wantedSet ?? (() => {
+    const set = new Set<string>();
+    if (!fs.existsSync(iterDir)) return set;
+    for (const pd of fs.readdirSync(iterDir, { withFileTypes: true })) {
+      if (!pd.isDirectory() || pd.name === 'matrix') continue;
+      for (const ud of fs.readdirSync(path.join(iterDir, pd.name), { withFileTypes: true })) {
+        if (!ud.isDirectory()) continue;
+        set.add(`${pd.name}/${ud.name}`);
+      }
+    }
+    return set;
+  })();
+
+  // 1. GLOBAL/cases（旧全量层）→ 本迭代 cases（只搬本迭代矩阵涉及的单元）
+  const globalRoot = getGlobalCasesRoot(projectRoot);
+  if (fs.existsSync(globalRoot)) {
+    for (const pd of fs.readdirSync(globalRoot, { withFileTypes: true })) {
+      if (!pd.isDirectory()) continue;
+      for (const ud of fs.readdirSync(path.join(globalRoot, pd.name), { withFileTypes: true })) {
+        if (!ud.isDirectory()) continue;
+        const key = `${pd.name}/${ud.name}`;
+        if (!wanted.has(key)) continue; // 非本迭代单元不动（其他迭代仍可兼容读取）
+        const srcSuites = path.join(globalRoot, pd.name, ud.name, 'suites');
+        if (!fs.existsSync(srcSuites)) continue;
+        const dstSuites = path.join(getIterationCasesRoot(projectRoot, iteration), pd.name, ud.name, 'suites');
+        if (!fs.existsSync(dstSuites)) {
+          fs.ensureDirSync(path.dirname(dstSuites));
+          fs.moveSync(srcSuites, dstSuites);
+          moved.push(`GLOBAL:${key}`);
+        } else {
+          fs.moveSync(srcSuites, `${srcSuites}.legacy-${Date.now()}`);
+          backedUp.push(`GLOBAL:${key}`);
+        }
       }
     }
   }
-  return { moved, backedUp };
+
+  // 2. 旧迭代层 suites（本迭代 {端}/{单元}/suites）→ 本迭代 cases（目录存在才扫描）
+  if (fs.existsSync(iterDir)) {
+    for (const pd of fs.readdirSync(iterDir, { withFileTypes: true })) {
+      if (!pd.isDirectory() || pd.name === 'matrix') continue;
+      for (const ud of fs.readdirSync(path.join(iterDir, pd.name), { withFileTypes: true })) {
+        if (!ud.isDirectory()) continue;
+        const legacySuites = path.join(iterDir, pd.name, ud.name, 'suites');
+        if (!fs.existsSync(legacySuites)) continue;
+        const dstSuites = path.join(getIterationCasesRoot(projectRoot, iteration), pd.name, ud.name, 'suites');
+        if (!fs.existsSync(dstSuites)) {
+          fs.ensureDirSync(path.dirname(dstSuites));
+          fs.moveSync(legacySuites, dstSuites);
+          moved.push(`legacy:${pd.name}/${ud.name}`);
+        } else {
+          fs.moveSync(legacySuites, `${legacySuites}.legacy-${Date.now()}`);
+          backedUp.push(`legacy:${pd.name}/${ud.name}`);
+        }
+      }
+    }
+  }
+
+  // 3. 跨迭代继承：其他迭代 cases 中本迭代矩阵需要的单元 → copy 到本迭代 cases
+  const iterRoot = path.join(projectRoot, '.spectest', 'iterations');
+  if (fs.existsSync(iterRoot)) {
+    for (const it of fs.readdirSync(iterRoot, { withFileTypes: true })) {
+      if (!it.isDirectory() || it.name === iteration) continue;
+      const otherCases = getIterationCasesRoot(projectRoot, it.name);
+      if (!fs.existsSync(otherCases)) continue;
+      for (const pd of fs.readdirSync(otherCases, { withFileTypes: true })) {
+        if (!pd.isDirectory()) continue;
+        for (const ud of fs.readdirSync(path.join(otherCases, pd.name), { withFileTypes: true })) {
+          if (!ud.isDirectory()) continue;
+          const key = `${pd.name}/${ud.name}`;
+          if (!wanted.has(key)) continue;
+          const srcSuites = path.join(otherCases, pd.name, ud.name, 'suites');
+          if (!fs.existsSync(srcSuites)) continue;
+          const dstSuites = path.join(getIterationCasesRoot(projectRoot, iteration), pd.name, ud.name, 'suites');
+          if (fs.existsSync(dstSuites)) continue;
+          fs.ensureDirSync(path.dirname(dstSuites));
+          fs.copySync(srcSuites, dstSuites);
+          inherited.push(`${it.name}:${key}`);
+        }
+      }
+    }
+  }
+  return { moved, backedUp, inherited };
 }
 
 /** 读已有 SUITE.yaml（不存在或损坏返回 null，不抛） */
@@ -125,16 +195,20 @@ function sha256(content: string): string {
 export function prebuildSuites(
   projectRoot: string, iteration: string, opts: SkeletonOptions = {}
 ): SkeletonResult {
-  // 旧数据迁移：迭代层 suites → 全量层 GLOBAL/cases（幂等，一次性）
-  const migrated = migrateLegacySuites(projectRoot, iteration);
+  // v0.9.4+: 旧数据迁移——GLOBAL/cases 与旧迭代层 suites → 本迭代 cases（幂等，一次性）。
+  // 先扫 spec 索引确定本迭代单元集合（矩阵尚未建立，目录扫描会漏），再按集合迁移。
+  const index = scanSpecIndex(projectRoot, iteration, opts.specDir);
+  const wantedUnits = new Set(index.entries.map((e) => `${e.platform}/${e.unitSlug}`));
+  const migrated = migrateLegacySuites(projectRoot, iteration, wantedUnits);
   if (migrated.moved.length > 0) {
-    console.log(`📦 用例库迁移至全量层 GLOBAL/cases：${migrated.moved.join('、')}`);
+    console.log(`📦 用例库已迁入迭代层 iterations/${iteration}/cases：${migrated.moved.join('、')}`);
+  }
+  if (migrated.inherited.length > 0) {
+    console.log(`🧬 跨迭代继承（copy 副本）：${migrated.inherited.join('、')}`);
   }
   if (migrated.backedUp.length > 0) {
     console.log(`🗄️  双份套件已备份旧目录（.legacy-*）：${migrated.backedUp.join('、')}`);
   }
-
-  const index = scanSpecIndex(projectRoot, iteration, opts.specDir);
   const prepared: PreparedSuite[] = [];
   const specGaps: SkeletonResult['specGaps'] = [];
 
@@ -169,7 +243,7 @@ export function prebuildSuites(
     const specHash = sha256(rawSpec);
     const acChanged = !!prevSuite?.specSource && prevSuite.specSource.contentHash !== specHash;
 
-    // 增量复用判定：用例文件实际落盘（cases/*.yaml）且 spec 未变 → 全量层资产复用，不重建
+    // 增量复用判定：用例文件实际落盘（cases/*.yaml）且 spec 未变 → 迭代层资产复用，不重建
     const casesDir = path.join(suiteDir, 'cases');
     const hasCaseFiles = fs.existsSync(casesDir)
       && fs.readdirSync(casesDir).some((f) => f.endsWith('.yaml'));
@@ -200,7 +274,7 @@ export function prebuildSuites(
       createdAt: prevSuite?.createdAt ?? now,
       updatedAt: now,
     };
-    // 复用态：全量层资产不动（引用不重建）；矩阵登记照做（迭代层事实）
+    // 复用态：本迭代 cases 资产不动（不重建）；矩阵登记照做（迭代层事实）
     if (!reused) {
       fs.ensureDirSync(suiteDir);
       fs.writeFileSync(

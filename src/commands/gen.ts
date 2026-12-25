@@ -189,10 +189,10 @@ export async function genCommand(options: GenOptions): Promise<void> {
   // 更新上下文
   updateContext({ currentIteration: iteration, lastAction: `gen:${iteration}` }, projectRoot);
 
-  // 全部复用：用例资产已在全量层，无需 AI 接力（增量终态）
+  // 全部复用：用例资产已在本迭代 cases，无需 AI 接力（增量终态）
   if (toRelay.length === 0) {
-    logger.success(`✅ 全量层用例已存在：${reusedSuites.length} 个套件全部复用，无需重新生成`);
-    logger.info('   如需覆盖现有用例（spec 未变），可手动删除 GLOBAL/cases 下对应套件后重跑');
+    logger.success(`✅ 迭代层用例已存在：${reusedSuites.length} 个套件全部复用，无需重新生成`);
+    logger.info('   如需覆盖现有用例（spec 未变），可手动删除 iterations/{迭代}/cases 下对应套件后重跑');
     return;
   }
 

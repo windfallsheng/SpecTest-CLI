@@ -67,7 +67,31 @@ export async function gateCommand(options: GateOptions): Promise<void> {
   // 闸3 门禁语义：任一 error 不达标 → 阻塞（SpecCore 回流）
   if (!result.passed) {
     process.exitCode = 1;
+    // v0.9.4+: 修复→回归循环剧本——门禁拦截后必须修复并回归重测，禁止跳过门禁推进
+    printFixLoop(result);
   }
+}
+
+/**
+ * v0.9.4+: 修复→回归循环剧本（[SPECTEST_FIX_LOOP] 标记）。
+ * 宿主 AI 收到后必须按剧本执行修复再测试循环，不得停在「测试失败」报告上。
+ */
+function printFixLoop(result: GateResult): void {
+  console.log('');
+  console.log('[SPECTEST_FIX_LOOP]');
+  console.log('质量门禁未通过。按以下修复→回归循环剧本执行，不得跳过：');
+  console.log('');
+  console.log('  1. 【定位】读取上面 [FAIL] 检查项的 details 清单，确定失败用例/缺陷归属的 Task');
+  console.log('  2. 【回修】回到 SpeCore 项目侧修复代码：');
+  console.log('     speccore task new -t bugfix --feature <功能单元> <修复描述>');
+  console.log('     → speccore analyze -I <迭代> → speccore execute → speccore pr');
+  console.log('  3. 【回归】回到 SpecTest 侧重测：');
+  console.log('     spectest regress -i <期次> --task <Task-ID>   （失败用例定向回归）');
+  console.log('     spectest run -i <期次> --pipeline              （或全量重跑）');
+  console.log('  4. 【再门禁】重新执行 spectest gate -i <期次> 判定');
+  console.log('  5. 【循环】仍有 error 则重复 2→4；达到修复轮数上限（默认 3，见交接清单 max_fix_rounds）后，');
+  console.log('     把剩余失败清单汇报给用户（spectest bug list 遗留缺陷），不得无限循环');
+  console.log('');
 }
 
 function displayGateResult(result: GateResult): void {

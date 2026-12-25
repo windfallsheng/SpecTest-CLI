@@ -140,7 +140,8 @@ function detectIteration(projectRoot: string): string | undefined {
  * 创建目录结构
  */
 function createDirectoryStructure(baseDir: string): void {
-  // 与 ARCHITECTURE §4 对齐：全量层用例资产 + 迭代层执行事实
+  // v0.9.4+: 用例资产按迭代存放（iterations/{期次}/cases，由 gen 预建骨架时创建）；
+  // GLOBAL/cases 不再创建（旧版目录仅作兼容读取，迁移后自然消失）
   const dirs = [
     baseDir,
     path.join(baseDir, 'local'),
@@ -150,7 +151,7 @@ function createDirectoryStructure(baseDir: string): void {
     path.join(baseDir, 'reports'),
     path.join(baseDir, 'plans'),
     path.join(baseDir, 'bugs'),
-    path.join(baseDir, 'GLOBAL', 'cases'),
+    path.join(baseDir, 'iterations'),
     path.join(baseDir, 'archive'),
     path.join(baseDir, 'trend'),
     // v0.7.1+：期次锚点（iterations/{期次}/）由 spectest iteration create 创建

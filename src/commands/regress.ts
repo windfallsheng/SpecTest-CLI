@@ -38,6 +38,17 @@ export async function regressCommand(options: RegressOptions): Promise<void> {
 
     // 显示结果
     displayRegressResult(result);
+
+    // v0.9.4+: 回归失败 → 修复→回归循环（完整剧本见 spectest gate 失败输出的 [SPECTEST_FIX_LOOP]）
+    if (result.failed > 0) {
+      console.log('');
+      console.log('[SPECTEST_FIX_LOOP]');
+      console.log(`回归发现 ${result.failed} 个失败用例。按修复→回归循环剧本执行：`);
+      console.log('  1. 回 SpeCore 侧修复：`speccore task new -t bugfix --feature <功能单元> <修复描述>` → analyze/execute → pr');
+      console.log(`  2. 再回归：spectest regress -i ${iteration} --task <Task-ID>（失败用例定向重测）`);
+      console.log('  3. 复测通过后跑 spectest gate -i <期次> 复核门禁；仍有失败重复 1→2，最多 3 轮（max_fix_rounds）');
+      console.log('');
+    }
   } catch (error) {
     spinner.fail(`回归测试失败：${error}`);
     throw error;

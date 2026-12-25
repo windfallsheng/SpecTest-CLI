@@ -3,7 +3,7 @@ import fs from 'fs-extra';
 import yaml from 'js-yaml';
 import { TestCaseSchema, TestSuiteSchema, type TestCase, type TestSuite } from './schemas/index.js';
 import { scanSpecIndex } from './spec-reader.js';
-import { ensureUnitMatrix, registerCase, loadUnitMatrix, rebuildIndex, getIterationDir, getGlobalCasesRoot, scanGlobalCaseIds } from './trace-matrix.js';
+import { ensureUnitMatrix, registerCase, loadUnitMatrix, rebuildIndex, getIterationDir, getIterationCasesRoot, getGlobalCasesRoot, scanAllCaseIds } from './trace-matrix.js';
 
 /**
  * apply 回写引擎 —— 铁律「CLI 管确定性」
@@ -41,7 +41,7 @@ export function applyGeneratedCases(
   }
 
   // 1. 遍历 {端}/{单元}/suites/TS-*/SUITE.yaml
-  const suites = scanSuiteDirs(projectRoot, opts);
+  const suites = scanSuiteDirs(projectRoot, iteration, opts);
   if (suites.length === 0) {
     throw new Error('没有找到套件目录，请先 spectest gen 预建骨架');
   }
@@ -49,8 +49,8 @@ export function applyGeneratedCases(
   // spec 索引（用于矩阵兜底重建与 unitName 解析）
   const specIndex = scanSpecIndex(projectRoot, iteration, opts.specDir);
 
-  // v0.5.2+: 用例 ID 项目级全局唯一——先扫全量层已有归属（跨套件复用同一 ID 拒绝）
-  const globalIds = scanGlobalCaseIds(projectRoot);
+  // v0.5.2+ / v0.9.4+: 用例 ID 项目级全局唯一——扫全部迭代用例库（含 GLOBAL 兼容）
+  const globalIds = scanAllCaseIds(projectRoot);
 
   for (const s of suites) {
     const suite = readSuite(s.dir);
@@ -135,10 +135,11 @@ interface SuiteRef {
   unit: string;
 }
 
-function scanSuiteDirs(projectRoot: string, opts: ApplyOptions): SuiteRef[] {
+function scanSuiteDirs(projectRoot: string, iteration: string, opts: ApplyOptions): SuiteRef[] {
   const suites: SuiteRef[] = [];
-  // 全量层：套件扫描自 GLOBAL/cases（用例资产项目级唯一）
-  const casesRoot = getGlobalCasesRoot(projectRoot);
+  // v0.9.4+: 套件扫描自本迭代 cases（用例资产按迭代存放）；本迭代无则回退 GLOBAL 兼容
+  const iterCases = getIterationCasesRoot(projectRoot, iteration);
+  const casesRoot = fs.existsSync(iterCases) ? iterCases : getGlobalCasesRoot(projectRoot);
   if (!fs.existsSync(casesRoot)) return suites;
   const platforms = fs.readdirSync(casesRoot, { withFileTypes: true })
     .filter(e => e.isDirectory());

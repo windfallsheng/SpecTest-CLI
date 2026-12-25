@@ -2,7 +2,7 @@ import path from 'path';
 import fs from 'fs-extra';
 import { Spinner, logger } from '../utils/logger.js';
 import { ensureProjectRoot, loadContext } from '../core/context.js';
-import { getIterationDir, getGlobalCasesRoot, loadAllMatrices } from '../core/trace-matrix.js';
+import { getIterationDir, getIterationCasesRoot, getGlobalCasesRoot, loadAllMatrices } from '../core/trace-matrix.js';
 import { aggregateIterationMetrics } from '../core/metrics.js';
 
 export interface ArchiveOptions {
@@ -41,12 +41,16 @@ export async function archiveCommand(options: ArchiveOptions): Promise<void> {
     fs.ensureDirSync(archiveDir);
     fs.copySync(iterDir, archiveDir);
 
-    // 快照随附该期次涉及单元的全量层用例（GLOBAL/cases 是活资产，归档带用例才自洽）
+    // v0.9.4+: 快照随附该期次涉及单元的本迭代 cases 用例（归档带用例才自洽；GLOBAL 兼容回退）
     const matrices = loadAllMatrices(projectRoot, iteration);
+    const iterCases = getIterationCasesRoot(projectRoot, iteration);
     for (const m of matrices) {
-      const src = path.join(getGlobalCasesRoot(projectRoot), m.platform, m.unitSlug);
+      const src = path.join(
+        fs.existsSync(path.join(iterCases, m.platform, m.unitSlug)) ? iterCases : getGlobalCasesRoot(projectRoot),
+        m.platform, m.unitSlug
+      );
       if (fs.existsSync(src)) {
-        fs.copySync(src, path.join(archiveDir, 'GLOBAL-cases', m.platform, m.unitSlug));
+        fs.copySync(src, path.join(archiveDir, 'iter-cases', m.platform, m.unitSlug));
       }
     }
 

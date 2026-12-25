@@ -79,19 +79,43 @@ export function getIndexPath(projectRoot: string, iteration: string): string {
   return path.join(getIterationDir(projectRoot, iteration), 'matrix', 'index.yaml');
 }
 
-/** 全量层：项目级用例库根目录（用例资产唯一居住地，跨期次复用） */
+/**
+ * v0.9.4+: 迭代层用例库根目录——用例资产按迭代存放（与 speccore 迭代一一对应），
+ * 路径：.spectest/iterations/{迭代}/cases。
+ */
+export function getIterationCasesRoot(projectRoot: string, iteration: string): string {
+  return path.join(getIterationDir(projectRoot, iteration), 'cases');
+}
+
+/** 旧全量层（v0.9.3 及以前）：.spectest/GLOBAL/cases —— 只读兼容，迁移源 */
 export function getGlobalCasesRoot(projectRoot: string): string {
   return path.join(projectRoot, '.spectest', 'GLOBAL', 'cases');
 }
 
 /**
- * 扫描全量层所有用例 ID → 所在套件目录列表（v0.5.2+ 项目级全局唯一的唯一事实源）。
- * 同一 caseId 出现在多个套件 = 冲突（apply 拒绝跨套件复用，gate 检查项拦截）。
+ * v0.9.4+: 扫描全部迭代用例库（iterations/{迭代}/cases）的用例 ID → 所在套件目录列表，
+ * 并兼容旧全量层 GLOBAL/cases。同一 caseId 出现在多个套件 = 冲突（apply 拒绝）。
  */
-export function scanGlobalCaseIds(projectRoot: string): Map<string, string[]> {
+export function scanAllCaseIds(projectRoot: string): Map<string, string[]> {
   const map = new Map<string, string[]>();
-  const root = getGlobalCasesRoot(projectRoot);
-  if (!fs.existsSync(root)) return map;
+  const roots: string[] = [];
+  const iterRoot = path.join(projectRoot, '.spectest', 'iterations');
+  if (fs.existsSync(iterRoot)) {
+    for (const it of fs.readdirSync(iterRoot, { withFileTypes: true })) {
+      if (!it.isDirectory()) continue;
+      roots.push(getIterationCasesRoot(projectRoot, it.name));
+    }
+  }
+  roots.push(getGlobalCasesRoot(projectRoot)); // 旧全量层兼容
+  for (const root of roots) {
+    scanCaseIdsUnder(root, map);
+  }
+  return map;
+}
+
+/** 单目录下套件用例 ID 扫描（供 scanAllCaseIds 复用） */
+function scanCaseIdsUnder(root: string, map: Map<string, string[]>): void {
+  if (!fs.existsSync(root)) return;
   for (const pDir of fs.readdirSync(root, { withFileTypes: true })) {
     if (!pDir.isDirectory()) continue;
     for (const uDir of fs.readdirSync(path.join(root, pDir.name), { withFileTypes: true })) {
@@ -116,22 +140,46 @@ export function scanGlobalCaseIds(projectRoot: string): Map<string, string[]> {
       }
     }
   }
-  return map;
 }
 
 /**
- * 单元套件目录（全量层 GLOBAL/cases 优先）
- * 读路径回退旧迭代层 suites（迁移兼容）；写路径永远落全量层。
+ * v0.9.3 旧名兼容别名（内部委托 scanAllCaseIds，行为已含全部迭代）
+ * @deprecated 新代码请用 scanAllCaseIds
+ */
+export function scanGlobalCaseIds(projectRoot: string): Map<string, string[]> {
+  return scanAllCaseIds(projectRoot);
+}
+
+/**
+ * v0.9.4+: 单元套件目录——用例资产按迭代存放，本迭代优先。
+ * 读路径回退链：本迭代 cases → 最近其他迭代 cases（跨迭代继承） → GLOBAL/cases（旧数据） → 旧迭代层 suites；
+ * 写路径永远落本迭代 cases（suite-skeleton 的 getSuiteDir 调用）。
  */
 export function getUnitSuitesDir(
   projectRoot: string, platform: string, unitSlug: string, iteration?: string
 ): string {
-  const globalDir = path.join(getGlobalCasesRoot(projectRoot), platform, unitSlug, 'suites');
   if (iteration) {
+    const iterDir = path.join(getIterationCasesRoot(projectRoot, iteration), platform, unitSlug, 'suites');
+    if (fs.existsSync(iterDir)) return iterDir;
+    // 跨迭代继承：最近其他迭代中已落盘的该单元套件（读回退；写仍落本迭代）
+    const iterRoot = path.join(projectRoot, '.spectest', 'iterations');
+    if (fs.existsSync(iterRoot)) {
+      const others = fs.readdirSync(iterRoot, { withFileTypes: true })
+        .filter((e) => e.isDirectory() && e.name !== iteration)
+        .sort((a, b) => fs.statSync(path.join(iterRoot, b.name)).mtimeMs - fs.statSync(path.join(iterRoot, a.name)).mtimeMs);
+      for (const it of others) {
+        const otherDir = path.join(getIterationCasesRoot(projectRoot, it.name), platform, unitSlug, 'suites');
+        if (fs.existsSync(otherDir)) return otherDir;
+      }
+    }
+    // 旧迭代层 suites（更早期结构）兼容
     const legacyDir = path.join(getIterationDir(projectRoot, iteration), platform, unitSlug, 'suites');
-    if (!fs.existsSync(globalDir) && fs.existsSync(legacyDir)) return legacyDir;
+    if (fs.existsSync(legacyDir)) return legacyDir;
   }
-  return globalDir;
+  const globalDir = path.join(getGlobalCasesRoot(projectRoot), platform, unitSlug, 'suites');
+  if (fs.existsSync(globalDir)) return globalDir;
+  // 默认（写路径）：本迭代 cases
+  return path.join(getIterationCasesRoot(projectRoot, iteration ?? ''), platform, unitSlug, 'suites');
 }
 
 // ============================================================

@@ -1,5 +1,16 @@
 # 更新日志
 
+## 0.9.4（2026-12-25）
+
+### 新功能（用例资产按迭代存放 + 修复回归循环）
+
+- **用例资产按迭代存放**：suite 落点从 `.spectest/GLOBAL/cases`（全量层）改为 `.spectest/iterations/{迭代}/cases`（迭代层），与 speccore 迭代目录一一对应；matrix 执行事实同层写入；GLOBAL/cases 保留为旧数据只读兼容层
+- **旧数据迁移 + 跨迭代继承**：prebuild 时 GLOBAL/cases 命中单元 move 到本迭代 cases、旧迭代层 suites 并入本迭代、其他迭代 cases 按 copy 继承（跨期次复用），迁移过程如实日志
+- **修复→回归循环剧本**：gate 失败输出 `[SPECTEST_FIX_LOOP]` 循环剧本（定位 → 回 speccore 修复 → spectest regress → 再 gate → 循环至 max_fix_rounds 上限）；regress 失败同样输出循环提示；test-gate / test-regress SKILL 补「修复→回归循环规则」章节
+
+### 测试
+
+- suite-skeleton 测试更新为迭代层新语义，新增 2 例迁移测试（GLOBAL→本迭代、迭代层 suites→本迭代）；全量 311 通过 + 2 条件跳过
 ## 0.9.3（2026-12-24）
 
 ### 新功能（speccore 开发 → spectest 测试闭环）

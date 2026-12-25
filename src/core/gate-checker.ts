@@ -3,7 +3,7 @@ import fs from 'fs-extra';
 import {
   queryACCoverage, querySpecGaps, detectACDrift, queryAffectedByTask,
 } from './predicates.js';
-import { loadAllMatrices, scanGlobalCaseIds } from './trace-matrix.js';
+import { loadAllMatrices, scanAllCaseIds } from './trace-matrix.js';
 
 /**
  * gate-checker.ts —— 质量门禁判定引擎（commands/gate.ts 的展示层之外）
@@ -275,7 +275,7 @@ export function runGateChecks(
 
   // ── 7. 用例 ID 全局唯一（v0.5.2+：跨套件复用同一 ID 会互相覆盖矩阵记录）──
   {
-    const idMap = scanGlobalCaseIds(projectRoot);
+    const idMap = scanAllCaseIds(projectRoot);
     const total = [...idMap.values()].reduce((s, l) => s + l.length, 0);
     const dupes = [...idMap.entries()].filter(([, dirs]) => dirs.length > 1);
     checks.push({

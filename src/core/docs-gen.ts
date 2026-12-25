@@ -1,7 +1,7 @@
 import path from 'path';
 import fs from 'fs-extra';
 import yaml from 'js-yaml';
-import { getGlobalCasesRoot } from './trace-matrix.js';
+import { getGlobalCasesRoot, getIterationCasesRoot } from './trace-matrix.js';
 import { resolveSpecCoreDir } from './spec-core-link.js';
 
 /**
@@ -9,7 +9,7 @@ import { resolveSpecCoreDir } from './spec-core-link.js';
  *
  * 五份文档、两类分工（对齐 gen 的「CLI 管确定性，AI 管生成」）：
  *   确定性（CLI 从资产事实直接落盘）：
- *     SMOKE_SET.md —— P0 冒烟集名单（扫 GLOBAL/cases 全部 priority=high 用例汇总）
+ *     SMOKE_SET.md —— P0 冒烟集名单（扫全部迭代 cases + GLOBAL 兼容的 priority=high 用例汇总）
  *     其余四份的「⚙️ 事实注入」节（端列表/类型分布/依赖线索/dbCheck 表名/extract 变量/fixtures/环境）
  *   生成性（[SPECTEST_PROMPT] AI 接力填写 AI_FILL 区，--apply 校验完成度）：
  *     STRATEGY.md        —— 测试策略总纲（分层边界/优先级判定/冒烟范围）
@@ -153,11 +153,20 @@ export function collectDocsFacts(projectRoot: string): DocsFacts {
     environments: [],
   };
 
-  const root = getGlobalCasesRoot(projectRoot);
-  if (fs.existsSync(root)) {
+  // v0.9.4+: 基线文档扫全部迭代 cases（+ GLOBAL 旧数据兼容）
+  const roots: string[] = [];
+  const iterRoot = path.join(projectRoot, '.spectest', 'iterations');
+  if (fs.existsSync(iterRoot)) {
+    for (const it of fs.readdirSync(iterRoot, { withFileTypes: true })) {
+      if (it.isDirectory()) roots.push(getIterationCasesRoot(projectRoot, it.name));
+    }
+  }
+  roots.push(getGlobalCasesRoot(projectRoot));
+  for (const root of roots) {
+    if (!fs.existsSync(root)) continue;
     for (const pDir of fs.readdirSync(root, { withFileTypes: true })) {
       if (!pDir.isDirectory()) continue;
-      facts.coveredPlatforms.push(pDir.name);
+      if (!facts.coveredPlatforms.includes(pDir.name)) facts.coveredPlatforms.push(pDir.name);
       for (const uDir of fs.readdirSync(path.join(root, pDir.name), { withFileTypes: true })) {
         if (!uDir.isDirectory()) continue;
         const suitesRoot = path.join(root, pDir.name, uDir.name, 'suites');

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.9.4 (2026-12-25)
+
+### New (per-iteration case storage + fix-regress loop)
+
+- **Case assets stored per iteration**: suite landing moves from `.spectest/GLOBAL/cases` (global layer) to `.spectest/iterations/{iteration}/cases` (iteration layer), one-to-one with speccore iteration dirs; matrix execution facts written to the same layer; GLOBAL/cases kept as a read-only legacy compatibility layer
+- **Legacy migration + cross-iteration inheritance**: prebuild moves GLOBAL/cases hits to the current iteration cases, merges legacy iteration-layer suites, and copies cases from other iterations (cross-iteration reuse), with honest migration logs
+- **Fix→regress loop playbook**: gate failure outputs the `[SPECTEST_FIX_LOOP]` loop playbook (locate → back to speccore fix → spectest regress → re-gate → loop up to max_fix_rounds); regress failure outputs the same loop hint; test-gate / test-regress SKILLs gain a "fix→regress loop rules" section
+
+### Tests
+
+- suite-skeleton tests updated to the new iteration-layer semantics, plus 2 migration tests (GLOBAL→current iteration, iteration-layer suites→current iteration); full suite 311 passed + 2 conditional skips
 ## 0.9.3 (2026-12-24)
 
 ### New (speccore development → spectest testing closed loop)

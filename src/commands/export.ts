@@ -3,7 +3,7 @@ import fs from 'fs-extra';
 import yaml from 'js-yaml';
 import { Spinner, logger } from '../utils/logger.js';
 import { ensureProjectRoot } from '../core/context.js';
-import { getGlobalCasesRoot } from '../core/trace-matrix.js';
+import { getIterationCasesRoot, getGlobalCasesRoot } from '../core/trace-matrix.js';
 import { TestSuiteSchema, TestCaseSchema, type TestSuite, type TestCase } from '../core/schemas/index.js';
 
 export interface ExportOptions {
@@ -72,40 +72,54 @@ export async function exportCommand(options: ExportOptions): Promise<void> {
   }
 }
 
-/** 扫全量库：{端}/{单元}/suites 下各套件的 SUITE.yaml → 过滤 → 聚合 */
+/** v0.9.4+: 扫用例库（指定迭代 → 该迭代 cases；未指定 → 全部迭代 cases + GLOBAL 兼容）：{端}/{单元}/suites 下各套件的 SUITE.yaml → 过滤 → 聚合 */
 export function collectSuites(
   projectRoot: string,
   filter: { iteration?: string; units: string[]; owner?: string }
 ): ExportedSuite[] {
-  const root = getGlobalCasesRoot(projectRoot);
-  if (!fs.existsSync(root)) return [];
+  const roots: string[] = [];
+  if (filter.iteration) {
+    roots.push(getIterationCasesRoot(projectRoot, filter.iteration));
+  } else {
+    const iterRoot = path.join(projectRoot, '.spectest', 'iterations');
+    if (fs.existsSync(iterRoot)) {
+      for (const it of fs.readdirSync(iterRoot, { withFileTypes: true })) {
+        if (it.isDirectory()) roots.push(getIterationCasesRoot(projectRoot, it.name));
+      }
+    }
+  }
+  roots.push(getGlobalCasesRoot(projectRoot)); // 旧全量层兼容
+  if (roots.every((r) => !fs.existsSync(r))) return [];
   const result: ExportedSuite[] = [];
-  for (const pd of fs.readdirSync(root, { withFileTypes: true })) {
-    if (!pd.isDirectory()) continue;
-    const unitRoot = path.join(root, pd.name);
-    for (const ud of fs.readdirSync(unitRoot, { withFileTypes: true })) {
-      if (!ud.isDirectory()) continue;
-      const suitesDir = path.join(unitRoot, ud.name, 'suites');
-      if (!fs.existsSync(suitesDir)) continue;
-      for (const sd of fs.readdirSync(suitesDir, { withFileTypes: true })) {
-        if (!sd.isDirectory()) continue;
-        const suitePath = path.join(suitesDir, sd.name, 'SUITE.yaml');
-        if (!fs.existsSync(suitePath)) continue;
-        let suite: TestSuite;
-        try {
-          suite = TestSuiteSchema.parse(
-            yaml.load(fs.readFileSync(suitePath, 'utf-8'), { schema: yaml.CORE_SCHEMA })
-          );
-        } catch {
-          continue; // 损坏套件跳过（报缺不脑补）
+  for (const root of roots) {
+    if (!fs.existsSync(root)) continue;
+    for (const pd of fs.readdirSync(root, { withFileTypes: true })) {
+      if (!pd.isDirectory()) continue;
+      const unitRoot = path.join(root, pd.name);
+      for (const ud of fs.readdirSync(unitRoot, { withFileTypes: true })) {
+        if (!ud.isDirectory()) continue;
+        const suitesDir = path.join(unitRoot, ud.name, 'suites');
+        if (!fs.existsSync(suitesDir)) continue;
+        for (const sd of fs.readdirSync(suitesDir, { withFileTypes: true })) {
+          if (!sd.isDirectory()) continue;
+          const suitePath = path.join(suitesDir, sd.name, 'SUITE.yaml');
+          if (!fs.existsSync(suitePath)) continue;
+          let suite: TestSuite;
+          try {
+            suite = TestSuiteSchema.parse(
+              yaml.load(fs.readFileSync(suitePath, 'utf-8'), { schema: yaml.CORE_SCHEMA })
+            );
+          } catch {
+            continue; // 损坏套件跳过（报缺不脑补）
+          }
+          if (filter.iteration && suite.iteration !== filter.iteration) continue;
+          if (filter.units.length > 0) {
+            const unitName = suite.name.split(' · ')[0] ?? '';
+            if (!filter.units.includes(suite.unit) && !filter.units.includes(unitName)) continue;
+          }
+          if (filter.owner && suite.owner !== filter.owner) continue;
+          result.push({ suite, cases: loadCases(suitePath) });
         }
-        if (filter.iteration && suite.iteration !== filter.iteration) continue;
-        if (filter.units.length > 0) {
-          const unitName = suite.name.split(' · ')[0] ?? '';
-          if (!filter.units.includes(suite.unit) && !filter.units.includes(unitName)) continue;
-        }
-        if (filter.owner && suite.owner !== filter.owner) continue;
-        result.push({ suite, cases: loadCases(suitePath) });
       }
     }
   }

@@ -11,7 +11,7 @@ import fs from 'fs-extra';
 import path from 'path';
 import yaml from 'js-yaml';
 import { TestCaseSchema } from './schemas/test-case.schema.js';
-import { loadAllMatrices, scanGlobalCaseIds } from './trace-matrix.js';
+import { loadAllMatrices, scanAllCaseIds } from './trace-matrix.js';
 import type { ExecutableCase } from './contract-runner.js';
 import type { DbCheckSpec } from './db-check.js';
 
@@ -57,8 +57,8 @@ export function loadExternalCases(projectRoot: string, caseFile: string, platfor
       : [doc]) as unknown[];
   if (list.length === 0) throw new Error(`案例文件无用例：${abs}`);
 
-  // 项目内全局 ID 查重（唯一事实源：GLOBAL/cases 全量扫描）
-  const globalIds = scanGlobalCaseIds(projectRoot);
+  // 项目内全局 ID 查重（唯一事实源：全部迭代 cases 扫描，含 GLOBAL 兼容）
+  const globalIds = scanAllCaseIds(projectRoot);
   // 项目矩阵（端/单元边界消歧用；iteration 缺省时为空 = 走兜底分割）
   const matrices = loadAllMatrices(projectRoot, iteration ?? '');
 
