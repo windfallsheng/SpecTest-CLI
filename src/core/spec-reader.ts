@@ -1,6 +1,7 @@
 import path from 'path';
 import fs from 'fs-extra';
 import { resolveSpecCoreDir } from './spec-core-link.js';
+import { getSpecSnapshotRoot } from './trace-matrix.js';
 
 /**
  * Spec 解析器 —— SpecTest 的闸 2 咬合点
@@ -61,10 +62,23 @@ const SKIP_DIRS = new Set(['overview', 'requirements']);
 // ============================================================
 
 /**
- * 定位 SpecCore 迭代目录：项目根/Iteration-NNN-name/
- * 匹配顺序：精确名 → Iteration- 前缀候选（含 020-specs 才算数）
+ * 定位迭代目录（读取链入口，v0.9.6+ 快照优先）：
+ *  1. 迭代层需求快照 .spectest/iterations/{期次}/spec-snapshot/（拷贝为准，
+ *     SpecTest 用自己的拷贝独立跑流水线；gen 交接时同步刷新）
+ *  2. 快照缺失回退 speccore 实时源（findLiveIterationDir，兼容旧工作区与未交接状态）
  */
 export function findIterationDir(projectRoot: string, iteration: string): string | null {
+  const snapshot = getSpecSnapshotRoot(projectRoot, iteration);
+  if (fs.existsSync(path.join(snapshot, '020-specs'))) return snapshot;
+  return findLiveIterationDir(projectRoot, iteration);
+}
+
+/**
+ * 定位 speccore 实时迭代目录：项目根/Iteration-NNN-name/
+ * 匹配顺序：精确名 → Iteration- 前缀候选（含 020-specs 才算数）。
+ * 供快照同步找源使用（刻意不含快照回退，避免自我拷贝死循环）。
+ */
+export function findLiveIterationDir(projectRoot: string, iteration: string): string | null {
   // 1. 工作区根下找（.spectest 建在 SpecCore 项目内/迭代目录就在工作区的混放场景）
   const local = findLocalIterationDir(projectRoot, iteration);
   if (local) return local;
@@ -257,6 +271,10 @@ function matchACLine(line: string): { id: string; desc: string } | null {
 
   // 格式 1/2：checkbox + 编号
   let m = t.match(/^[-*]\s+\[[ xX]\]\s*AC-(\d+)[：:]\s*(.+)$/i);
+  if (m) return { id: m[1], desc: m[2].trim() };
+
+  // 格式 1b：checkbox 无冒号，如 "- [ ] AC-1 描述"（AI 产物格式漂移防御）
+  m = t.match(/^[-*]\s+\[[ xX]\]\s*AC-(\d+)\s+(.+)$/i);
   if (m) return { id: m[1], desc: m[2].trim() };
 
   // 格式 3：加粗编号 **AC-01**：

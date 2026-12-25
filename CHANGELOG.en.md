@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.9.6 (2026-12-25)
+
+### New (requirement-source snapshot: copy as the source of truth, SpecTest runs standalone)
+
+- **Requirement-source snapshot copy**: before gen, the speccore iteration's `010-requirements/` (split feature units) + `020-specs/` (analysis artifacts + requirements/ clarifications) are copied wholesale into the iteration-layer `.spectest/iterations/{iteration}/spec-snapshot/`, so SpecTest can run its own pipeline without speccore
+- **Rerun overwrite sync**: every pipeline rerun overwrites the same files with a full-directory copy (copy wins); content hashes are compared against the previous snapshot and a diff count is reported (source-side deletions included) — when the two sides diverge, overwrite is the sync; logs distinguish first copy / diff overwrite / unchanged
+- **Snapshot-first read chain**: findIterationDir reads spec-snapshot first (copy wins), falling back to the speccore live source only when no snapshot exists (backward-compatible with legacy workspaces and pre-handoff states); snapshot sync intentionally looks only for the live source to avoid a self-copy loop
+- **AC parsing format defense**: matchACLine gains a colon-less checkbox variant (e.g. `- [ ] AC-1 description`), so AI-generated format drift no longer mislabels specs as gaps
+
+### Tests
+
+- New spec-snapshot suite (5 cases: first copy / overwrite-refresh exact changed count / snapshot-first read chain / live-source fallback / no-source standalone run); full suite 317 passed + 2 conditional skips
+- Real CLI end-to-end drill across four scenarios (first copy → source-change overwrite sync 3 diffs → unchanged → source-deleted standalone run)
+
+
 ## 0.9.5 (2026-12-25)
 
 ### New (fully self-contained iteration dirs: plans/bugs/reports per iteration)

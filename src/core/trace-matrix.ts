@@ -111,6 +111,15 @@ export function getIterationReportsRoot(projectRoot: string, iteration: string):
   return path.join(getIterationDir(projectRoot, iteration), 'reports');
 }
 
+/**
+ * v0.9.6+: 需求源快照根目录——speccore 需求资产拷贝到迭代层，
+ * SpecTest 可脱离 speccore 独立跑自己的流水线（拷贝为准，重跑覆盖）。
+ * 路径：.spectest/iterations/{迭代}/spec-snapshot。
+ */
+export function getSpecSnapshotRoot(projectRoot: string, iteration: string): string {
+  return path.join(getIterationDir(projectRoot, iteration), 'spec-snapshot');
+}
+
 // ── 旧全量层（v0.9.4 及以前）：只读兼容，迁移源 ──
 
 /** 旧全量层测试计划：.spectest/plans */

@@ -7,6 +7,7 @@ import { scanCodeWhitebox } from '../core/code-scan.js';
 import { applyGeneratedCases } from '../core/suite-apply.js';
 import { readHandoffManifest, type ParsedHandoff } from '../core/handoff-reader.js';
 import { slugify } from '../core/spec-reader.js';
+import { syncSpecSnapshot } from '../core/spec-snapshot.js';
 import path from 'path';
 
 export interface GenOptions {
@@ -127,6 +128,21 @@ export async function genCommand(options: GenOptions): Promise<void> {
       spinner.fail(`回写失败：${error}`);
       process.exit(1);
     }
+  }
+
+  // v0.9.6+: 需求源快照同步——拷贝 speccore 需求资产到迭代层（覆盖刷新），
+  // 之后 prebuild/apply 经 findIterationDir 读快照（拷贝为准），可脱离 speccore 独立跑
+  const snap = syncSpecSnapshot(projectRoot, iteration);
+  if (snap.source) {
+    if (snap.first) {
+      logger.info(`📦 需求源首次拷贝到迭代层 spec-snapshot/（${snap.copied} 个文件）：${snap.source}`);
+    } else if (snap.changed > 0) {
+      logger.info(`🔄 与上次快照差异 ${snap.changed} 处，已覆盖同步（源→快照）：${snap.source}`);
+    } else {
+      logger.info(`✅ 与上次快照一致，无变更（${snap.copied} 个文件）：${snap.source}`);
+    }
+  } else {
+    logger.warn('⚠️ 未找到 speccore 实时源——沿用现有需求快照独立跑（如无快照，请先 gen --handoff 交接或配置 project.specCoreDir）');
   }
 
   // ── 模式一：骨架预建 + AI 接力 ──
