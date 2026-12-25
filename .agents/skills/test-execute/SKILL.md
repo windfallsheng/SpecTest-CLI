@@ -38,7 +38,7 @@ disable-model-invocation: false
 
 ## 报告必然有（md + html）
 
-- run 结束无论成败自动落盘 `.spectest/reports/{期次}/RUN-{runId}/`
+- run 结束无论成败自动落盘 `.spectest/iterations/{期次}/reports/RUN-{runId}/`
 - md：SUMMARY.md（总体） + modules/{端}-{单元}.md（上统计卡 + 下明细） + CASES.md（一一对应）
 - html：index.html（聚合导航） + SUMMARY.html + modules/*.html + CASES.html
 

@@ -85,8 +85,8 @@ describe('metrics 聚合层（收敛于矩阵）', () => {
     expect(m.p0).toEqual({ total: 1, passed: 1, pending: 0 });
   });
 
-  it('缺陷聚合：open/closed 生命周期 + 跨期次过滤', () => {
-    const bugsDir = path.join(env.root, '.spectest', 'bugs');
+  it('缺陷聚合：open/closed 生命周期 + 跨期次过滤（v0.9.5+ 迭代层 bugs）', () => {
+    const bugsDir = path.join(env.root, '.spectest', 'iterations', env.iteration, 'bugs');
     fs.ensureDirSync(bugsDir);
     fs.writeJsonSync(path.join(bugsDir, 'BUG-001.json'), { id: 'BUG-001', status: 'open', iteration: env.iteration, severity: 'high', caseId: 'TS-x' });
     fs.writeJsonSync(path.join(bugsDir, 'BUG-002.json'), { id: 'BUG-002', status: 'closed', iteration: env.iteration, severity: 'low', caseId: 'TS-y' });
@@ -126,7 +126,7 @@ describe('bug 双类生命周期（open → closed 闭环）', () => {
     await new Promise((r) => setTimeout(r, 5)); // 避开同毫秒 ID 碰撞
     await bugCommand({ iteration: env.iteration, caseId: 'TS-h5-mobile-booking-unit-AC-002', severity: 'low', title: '余额校验绕过' });
 
-    const bugsDir = path.join(env.root, '.spectest', 'bugs');
+    const bugsDir = path.join(env.root, '.spectest', 'iterations', env.iteration, 'bugs'); // v0.9.5+: 缺陷落迭代层
     const jsons = fs.readdirSync(bugsDir).filter((f) => f.endsWith('.json'));
     expect(jsons.length).toBe(2);
     for (const f of jsons) {
@@ -141,7 +141,7 @@ describe('bug 双类生命周期（open → closed 闭环）', () => {
 
   it('closeBugCommand 关闭 → gate 缺陷检查放行（修复闭环联动）', async () => {
     await bugCommand({ iteration: env.iteration, caseId: 'TS-h5-mobile-booking-unit-AC-001', severity: 'high', title: '金额精度丢失' });
-    const bugsDir = path.join(env.root, '.spectest', 'bugs');
+    const bugsDir = path.join(env.root, '.spectest', 'iterations', env.iteration, 'bugs'); // v0.9.5+: 缺陷落迭代层
     const bugId = fs.readdirSync(bugsDir).find((f) => f.endsWith('.json'))!.replace(/\.json$/, '');
 
     expect(countOpenBugs(env.root, env.iteration)).toHaveLength(1);
@@ -154,7 +154,7 @@ describe('bug 双类生命周期（open → closed 闭环）', () => {
 
   it('listBugsCommand 状态过滤：默认 open，all 显示全部', async () => {
     await bugCommand({ iteration: env.iteration, caseId: 'TS-h5-mobile-booking-unit-AC-001', severity: 'high', title: '金额精度丢失' });
-    const bugsDir = path.join(env.root, '.spectest', 'bugs');
+    const bugsDir = path.join(env.root, '.spectest', 'iterations', env.iteration, 'bugs'); // v0.9.5+: 缺陷落迭代层
     const bugId = fs.readdirSync(bugsDir).find((f) => f.endsWith('.json'))!.replace(/\.json$/, '');
     await closeBugCommand({ bugId });
 
@@ -191,7 +191,7 @@ describe('summary/report/archive 落盘产物（数据源 = metrics）', () => {
     await summaryCommand({ iteration: env.iteration });
     logSpy.mockRestore();
 
-    const reportsDir = path.join(env.root, '.spectest', 'reports');
+    const reportsDir = path.join(env.root, '.spectest', 'iterations', env.iteration, 'reports'); // v0.9.5+: 报告落迭代层
     const files = fs.readdirSync(reportsDir).filter((f) => f.startsWith('summary-'));
     expect(files.length).toBe(1);
     const md = fs.readFileSync(path.join(reportsDir, files[0]), 'utf-8');
@@ -206,7 +206,7 @@ describe('summary/report/archive 落盘产物（数据源 = metrics）', () => {
     await reportCommand({ iteration: env.iteration });
     logSpy.mockRestore();
 
-    const reportsDir = path.join(env.root, '.spectest', 'reports');
+    const reportsDir = path.join(env.root, '.spectest', 'iterations', env.iteration, 'reports'); // v0.9.5+: 报告落迭代层
     const files = fs.readdirSync(reportsDir).filter((f) => f.startsWith('test-report-'));
     expect(files.length).toBe(1);
     const md = fs.readFileSync(path.join(reportsDir, files[0]), 'utf-8');

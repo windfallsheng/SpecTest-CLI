@@ -1,5 +1,19 @@
 # 更新日志
 
+## 0.9.5（2026-12-25）
+
+### 新功能（迭代目录完全自洽：plans/bugs/reports 迭代化）
+
+- **测试计划迭代化**：`spectest plan` 落点 `.spectest/plans/` → `.spectest/iterations/{期次}/plans/`，与 cases/matrix 同层自洽
+- **缺陷迭代化**：`spectest bug`（创建/关闭/清单）落点 `.spectest/bugs/` → `.spectest/iterations/{期次}/bugs/`；close 查找链（本迭代 → 旧全量层 → 全迭代扫描兜底）；gate 缺陷检查与 metrics 缺陷聚合改读迭代层（旧全量层只读兼容）
+- **报告迭代化**：report/summary/impact/gap/coverage/run 报告统一落 `.spectest/iterations/{期次}/reports/`（旧 `reports/{期次}/` 子层并入，去掉中间层）；test-execute SKILL 与 docs-gen 路径文案同步
+- **旧数据迁移**：gen 预建骨架时自动迁移全量层资产——plans 按文件名期次分发、bugs 按记录 iteration 字段分发（无字段旧记录归当前期次）、reports 按文件名/子目录分发；impact-*.md 等无期次维度报告留在全量层只读兼容；迁移幂等（move 后源消失，目标已存在跳过）
+- **init 目录精简**：新工作区不再预建全量层 reports/plans/bugs（写方全在迭代层，全量层仅作旧数据兼容）
+- **archive 天然完整**：归档快照迭代目录整树（plans/bugs/reports 随附，无需额外逻辑）
+
+### 测试
+
+- 新增旧全量层资产迁移测试（plans/bugs/reports 分发 + INDEX 重建 + impact 保留 + 幂等）；step7-metrics 5 例更新为迭代层新语义；全量 312 通过 + 2 条件跳过
 ## 0.9.4（2026-12-25）
 
 ### 新功能（用例资产按迭代存放 + 修复回归循环）

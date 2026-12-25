@@ -2,6 +2,7 @@ import path from 'path';
 import fs from 'fs-extra';
 import { CoverageReport } from './schemas/index.js';
 import { queryACCoverage } from './predicates.js';
+import { getIterationReportsRoot } from './trace-matrix.js';
 
 /**
  * 覆盖分析选项
@@ -139,7 +140,7 @@ export function saveCoverageReport(
   projectRoot: string,
   result: CoverageAnalyzeResult
 ): string {
-  const localDir = path.join(projectRoot, '.spectest', 'reports');
+  const localDir = getIterationReportsRoot(projectRoot, result.report.iteration); // v0.9.5+: 覆盖分析报告落迭代层
   fs.ensureDirSync(localDir);
 
   const reportPath = path.join(

@@ -38,7 +38,7 @@ export async function impactCommand(options: ImpactOptions): Promise<void> {
 
     // 保存报告
     if (result.affectedTestCases.length > 0) {
-      const reportPath = saveImpactReport(projectRoot, result);
+      const reportPath = saveImpactReport(projectRoot, iteration, result);
       console.log(`\n📄 详细报告：${reportPath}`);
     }
   } catch (error) {

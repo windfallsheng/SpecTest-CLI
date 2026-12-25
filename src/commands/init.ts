@@ -148,9 +148,8 @@ function createDirectoryStructure(baseDir: string): void {
     path.join(baseDir, 'environments'),
     path.join(baseDir, 'fixtures'),
     path.join(baseDir, 'templates'),
-    path.join(baseDir, 'reports'),
-    path.join(baseDir, 'plans'),
-    path.join(baseDir, 'bugs'),
+    // v0.9.5+: reports/plans/bugs 落迭代层（iterations/{期次}/），全量层不再预建
+    //（仅作旧数据只读兼容，由 gen 迁移时顺带消费）
     path.join(baseDir, 'iterations'),
     path.join(baseDir, 'archive'),
     path.join(baseDir, 'trend'),

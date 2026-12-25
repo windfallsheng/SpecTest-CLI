@@ -87,6 +87,47 @@ export function getIterationCasesRoot(projectRoot: string, iteration: string): s
   return path.join(getIterationDir(projectRoot, iteration), 'cases');
 }
 
+/**
+ * v0.9.5+: 迭代层测试计划根目录——测试计划按迭代存放，与 cases/matrix 同层自洽，
+ * 路径：.spectest/iterations/{迭代}/plans。
+ */
+export function getIterationPlansRoot(projectRoot: string, iteration: string): string {
+  return path.join(getIterationDir(projectRoot, iteration), 'plans');
+}
+
+/**
+ * v0.9.5+: 迭代层缺陷根目录——缺陷按迭代存放（bug 记录自带 iteration 字段），
+ * 路径：.spectest/iterations/{迭代}/bugs。
+ */
+export function getIterationBugsRoot(projectRoot: string, iteration: string): string {
+  return path.join(getIterationDir(projectRoot, iteration), 'bugs');
+}
+
+/**
+ * v0.9.5+: 迭代层报告根目录——测试报告/总结/覆盖率/影响分析按迭代存放，
+ * 路径：.spectest/iterations/{迭代}/reports（旧 reports/{迭代}/ 子层并入）。
+ */
+export function getIterationReportsRoot(projectRoot: string, iteration: string): string {
+  return path.join(getIterationDir(projectRoot, iteration), 'reports');
+}
+
+// ── 旧全量层（v0.9.4 及以前）：只读兼容，迁移源 ──
+
+/** 旧全量层测试计划：.spectest/plans */
+export function getLegacyPlansRoot(projectRoot: string): string {
+  return path.join(projectRoot, '.spectest', 'plans');
+}
+
+/** 旧全量层缺陷：.spectest/bugs */
+export function getLegacyBugsRoot(projectRoot: string): string {
+  return path.join(projectRoot, '.spectest', 'bugs');
+}
+
+/** 旧全量层报告：.spectest/reports */
+export function getLegacyReportsRoot(projectRoot: string): string {
+  return path.join(projectRoot, '.spectest', 'reports');
+}
+
 /** 旧全量层（v0.9.3 及以前）：.spectest/GLOBAL/cases —— 只读兼容，迁移源 */
 export function getGlobalCasesRoot(projectRoot: string): string {
   return path.join(projectRoot, '.spectest', 'GLOBAL', 'cases');

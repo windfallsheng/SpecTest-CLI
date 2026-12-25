@@ -1,6 +1,6 @@
 import path from 'path';
 import fs from 'fs-extra';
-import { loadAllMatrices, getIterationDir, getUnitSuitesDir } from './trace-matrix.js';
+import { loadAllMatrices, getIterationDir, getUnitSuitesDir, getIterationBugsRoot, getLegacyBugsRoot } from './trace-matrix.js';
 import { queryACCoverage, querySpecGaps, detectACDrift } from './predicates.js';
 import { countOpenBugs } from './gate-checker.js';
 
@@ -122,16 +122,19 @@ export function readAllBugs(
   projectRoot: string,
   iteration: string
 ): { id: string; status: string }[] {
-  const bugsDir = path.join(projectRoot, '.spectest', 'bugs');
-  if (!fs.existsSync(bugsDir)) return [];
+  // v0.9.5+: 缺陷迭代层优先，旧全量层只读兼容（bug.iteration 过滤双保险保留）
+  const dirs = [getIterationBugsRoot(projectRoot, iteration), getLegacyBugsRoot(projectRoot)];
   const bugs: { id: string; status: string }[] = [];
-  for (const f of fs.readdirSync(bugsDir)) {
-    if (!f.endsWith('.json')) continue;
-    try {
-      const bug = fs.readJsonSync(path.join(bugsDir, f));
-      if (bug.iteration && bug.iteration !== iteration) continue;
-      bugs.push({ id: bug.id ?? f.replace(/\.json$/, ''), status: bug.status ?? 'open' });
-    } catch { /* 忽略损坏记录 */ }
+  for (const bugsDir of dirs) {
+    if (!fs.existsSync(bugsDir)) continue;
+    for (const f of fs.readdirSync(bugsDir)) {
+      if (!f.endsWith('.json')) continue;
+      try {
+        const bug = fs.readJsonSync(path.join(bugsDir, f));
+        if (bug.iteration && bug.iteration !== iteration) continue;
+        bugs.push({ id: bug.id ?? f.replace(/\.json$/, ''), status: bug.status ?? 'open' });
+      } catch { /* 忽略损坏记录 */ }
+    }
   }
   return bugs;
 }

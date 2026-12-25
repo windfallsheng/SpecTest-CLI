@@ -2,6 +2,7 @@ import path from 'path';
 import fs from 'fs-extra';
 import { Spinner, logger } from '../utils/logger.js';
 import { ensureProjectRoot, loadContext } from '../core/context.js';
+import { getIterationBugsRoot, getLegacyBugsRoot } from '../core/trace-matrix.js';
 
 export interface BugOptions {
   iteration?: string;
@@ -61,8 +62,8 @@ export async function bugCommand(options: BugOptions): Promise<void> {
       projectRoot,
     };
 
-    // 保存缺陷到 .spectest/bugs/
-    const bugsDir = path.join(projectRoot, '.spectest', 'bugs');
+    // v0.9.5+: 缺陷落迭代层 iterations/{期次}/bugs（与 cases/matrix 同层自洽）
+    const bugsDir = getIterationBugsRoot(projectRoot, iteration);
     fs.ensureDirSync(bugsDir);
 
     const bugPath = path.join(bugsDir, `${bug.id}.json`);
@@ -97,7 +98,22 @@ export async function bugCommand(options: BugOptions): Promise<void> {
 /** 关闭缺陷：open → closed（修复闭环） */
 export async function closeBugCommand(options: BugCloseOptions): Promise<void> {
   const projectRoot = ensureProjectRoot();
-  const bugsDir = path.join(projectRoot, '.spectest', 'bugs');
+  // v0.9.5+: 缺陷查找链——本迭代 bugs → 旧全量层（兼容）→ 全迭代扫描（bug.id 全局唯一兜底）
+  const context = loadContext(projectRoot);
+  let bugsDir = getIterationBugsRoot(projectRoot, context.currentIteration ?? '');
+  if (!resolveBugFile(bugsDir, options.bugId)) {
+    const legacy = getLegacyBugsRoot(projectRoot);
+    if (resolveBugFile(legacy, options.bugId)) {
+      bugsDir = legacy;
+    } else {
+      const iterRoot = path.join(projectRoot, '.spectest', 'iterations');
+      for (const it of (fs.existsSync(iterRoot) ? fs.readdirSync(iterRoot, { withFileTypes: true }) : [])) {
+        if (!it.isDirectory()) continue;
+        const d = getIterationBugsRoot(projectRoot, it.name);
+        if (resolveBugFile(d, options.bugId)) { bugsDir = d; break; }
+      }
+    }
+  }
 
   const bugFile = resolveBugFile(bugsDir, options.bugId);
   if (!bugFile) {
@@ -127,22 +143,31 @@ export async function closeBugCommand(options: BugCloseOptions): Promise<void> {
 /** 缺陷清单（按状态过滤，默认 open） */
 export async function listBugsCommand(options: BugListOptions): Promise<void> {
   const projectRoot = ensureProjectRoot();
-  const bugsDir = path.join(projectRoot, '.spectest', 'bugs');
-  if (!fs.existsSync(bugsDir)) {
-    logger.info('暂无缺陷记录。');
-    return;
-  }
-
+  const context = loadContext(projectRoot);
+  const iteration = options.iteration || context.currentIteration;
+  // v0.9.5+: 迭代层优先 + 旧全量层只读兼容合并（旧记录无 iteration 字段时也在其中）
+  const dirs = [getIterationBugsRoot(projectRoot, iteration || ''), getLegacyBugsRoot(projectRoot)];
   const filter = options.status || 'open';
   const bugs: { id: string; severity: string; title: string; caseId: string; status: string; iteration?: string; createdAt?: string }[] = [];
+  const seen = new Set<string>();
 
-  for (const f of fs.readdirSync(bugsDir)) {
-    if (!f.endsWith('.json')) continue;
-    try {
-      const bug = fs.readJsonSync(path.join(bugsDir, f));
-      if (filter !== 'all' && bug.status !== filter) continue;
-      bugs.push(bug);
-    } catch { /* 忽略损坏记录 */ }
+  for (const bugsDir of dirs) {
+    if (!fs.existsSync(bugsDir)) continue;
+    for (const f of fs.readdirSync(bugsDir)) {
+      if (!f.endsWith('.json')) continue;
+      try {
+        const bug = fs.readJsonSync(path.join(bugsDir, f));
+        if (seen.has(bug.id)) continue;
+        if (filter !== 'all' && bug.status !== filter) continue;
+        seen.add(bug.id);
+        bugs.push(bug);
+      } catch { /* 忽略损坏记录 */ }
+    }
+  }
+
+  if (bugs.length === 0 && dirs.every((d) => !fs.existsSync(d))) {
+    logger.info('暂无缺陷记录。');
+    return;
   }
 
   bugs.sort((a, b) => (a.createdAt ?? '').localeCompare(b.createdAt ?? ''));

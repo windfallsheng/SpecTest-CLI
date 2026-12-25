@@ -354,7 +354,7 @@ function buildSmokeSet(facts: DocsFacts): string {
 
 function buildStrategyDoc(facts: DocsFacts): string {
   const lines: string[] = [];
-  lines.push(header('测试策略总纲', '跨期次测试原则（分层边界/优先级判定/冒烟范围），单期次计划见 `.spectest/plans/`。'));
+  lines.push(header('测试策略总纲', '跨期次测试原则（分层边界/优先级判定/冒烟范围），单期次计划见 `.spectest/iterations/{期次}/plans/`。'));
   lines.push(platformSection(facts));
   lines.push(typeDistribution(facts));
   lines.push(suiteTable(facts));

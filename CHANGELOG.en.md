@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.9.5 (2026-12-25)
+
+### New (fully self-contained iteration dirs: plans/bugs/reports per iteration)
+
+- **Test plans per iteration**: `spectest plan` lands at `.spectest/iterations/{iteration}/plans/` instead of `.spectest/plans/`, self-contained alongside cases/matrix
+- **Bugs per iteration**: `spectest bug` (create/close/list) lands at `.spectest/iterations/{iteration}/bugs/` instead of `.spectest/bugs/`; close search chain (current iteration → legacy global layer → all-iterations fallback); gate bug check and metrics bug aggregation read the iteration layer (legacy global layer kept read-only)
+- **Reports per iteration**: report/summary/impact/gap/coverage/run reports all land under `.spectest/iterations/{iteration}/reports/` (the old `reports/{iteration}/` sub-layer is merged in, one layer removed); test-execute SKILL and docs-gen path wording synced
+- **Legacy data migration**: gen prebuild auto-migrates global-layer assets — plans by filename iteration, bugs by the record iteration field (legacy records without the field go to the current iteration), reports by filename/subdirectory; impact-*.md and other iteration-agnostic reports stay in the global layer read-only; migration is idempotent (source disappears after move; existing targets are skipped)
+- **init dirs slimmed**: new workspaces no longer pre-create global-layer reports/plans/bugs (all writers are on the iteration layer; the global layer only serves legacy reads)
+- **archive naturally complete**: archive snapshots the whole iteration tree (plans/bugs/reports included, no extra logic needed)
+
+### Tests
+
+- New legacy-asset migration test (plans/bugs/reports distribution + INDEX rebuild + impact retention + idempotency); 5 step7-metrics cases updated to iteration-layer semantics; full suite 312 passed + 2 conditional skips
 ## 0.9.4 (2026-12-25)
 
 ### New (per-iteration case storage + fix-regress loop)

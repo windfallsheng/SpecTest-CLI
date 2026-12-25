@@ -3,7 +3,7 @@ import fs from 'fs-extra';
 import {
   queryACCoverage, querySpecGaps, detectACDrift, queryAffectedByTask,
 } from './predicates.js';
-import { loadAllMatrices, scanAllCaseIds } from './trace-matrix.js';
+import { loadAllMatrices, scanAllCaseIds, getIterationBugsRoot, getLegacyBugsRoot } from './trace-matrix.js';
 
 /**
  * gate-checker.ts —— 质量门禁判定引擎（commands/gate.ts 的展示层之外）
@@ -322,24 +322,26 @@ export function countOpenBugs(
   iteration: string,
   caseFilter: Set<string> | null = null
 ): OpenBug[] {
-  const bugsDir = path.join(projectRoot, '.spectest', 'bugs');
-  if (!fs.existsSync(bugsDir)) return [];
-
+  // v0.9.5+: 缺陷迭代层优先，旧全量层只读兼容（bug.iteration 过滤双保险保留）
+  const dirs = [getIterationBugsRoot(projectRoot, iteration), getLegacyBugsRoot(projectRoot)];
   const bugs: OpenBug[] = [];
-  for (const f of fs.readdirSync(bugsDir)) {
-    if (!f.endsWith('.json')) continue;
-    try {
-      const bug = fs.readJsonSync(path.join(bugsDir, f));
-      if (bug.status !== 'open') continue;
-      if (bug.iteration && bug.iteration !== iteration) continue;
-      if (caseFilter && !caseFilter.has(bug.caseId)) continue;
-      bugs.push({
-        id: bug.id ?? f.replace(/\.json$/, ''),
-        caseId: bug.caseId ?? '',
-        severity: bug.severity ?? 'medium',
-        title: bug.title ?? '',
-      });
-    } catch { /* 忽略损坏记录 */ }
+  for (const bugsDir of dirs) {
+    if (!fs.existsSync(bugsDir)) continue;
+    for (const f of fs.readdirSync(bugsDir)) {
+      if (!f.endsWith('.json')) continue;
+      try {
+        const bug = fs.readJsonSync(path.join(bugsDir, f));
+        if (bug.status !== 'open') continue;
+        if (bug.iteration && bug.iteration !== iteration) continue;
+        if (caseFilter && !caseFilter.has(bug.caseId)) continue;
+        bugs.push({
+          id: bug.id ?? f.replace(/\.json$/, ''),
+          caseId: bug.caseId ?? '',
+          severity: bug.severity ?? 'medium',
+          title: bug.title ?? '',
+        });
+      } catch { /* 忽略损坏记录 */ }
+    }
   }
   return bugs;
 }

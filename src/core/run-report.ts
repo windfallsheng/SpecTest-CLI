@@ -1,13 +1,13 @@
 import path from 'path';
 import fs from 'fs-extra';
 import yaml from 'js-yaml';
-import { loadAllMatrices, getUnitSuitesDir, type UnitMatrix } from './trace-matrix.js';
+import { loadAllMatrices, getUnitSuitesDir, getIterationReportsRoot, type UnitMatrix } from './trace-matrix.js';
 
 /**
  * run-report.ts —— 每轮测试必有报告（v0.5.2+）
  *
  * 三级报告体系，run 流水线结束（无论成败）自动落盘：
- *   reports/{期次}/RUN-{runId}/
+ *   iterations/{期次}/reports/RUN-{runId}/
  *   ├── SUMMARY.md                 总体报告：三层链结论 + 总体统计 + 按模块汇总表
  *   ├── modules/{端}-{单元}.md     模块级报告：上部统计卡 + 下部用例明细
  *   └── CASES.md                   一一对应：全项目每条用例一行（全局明细）
@@ -671,12 +671,12 @@ function renderAiPlaybook(facts: RunReportFacts, modules: ModuleFact[]): string 
 
 /**
  * 生成一轮测试的完整三级报告（run 结束调用；report --run 可手动补生成）。
- * 报告根目录：reports/{期次}/RUN-{runId}/。
+ * 报告根目录：iterations/{期次}/reports/RUN-{runId}/。
  */
 export function generateRunReport(projectRoot: string, facts: RunReportFacts): RunReportOutput {
   const modules = collectModuleFacts(projectRoot, facts.iteration, facts.units);
 
-  const reportDir = path.join(projectRoot, '.spectest', 'reports', facts.iteration, facts.runId);
+  const reportDir = path.join(getIterationReportsRoot(projectRoot, facts.iteration), facts.runId); // v0.9.5+: 轮次报告落迭代层
   fs.ensureDirSync(reportDir);
 
   // SUMMARY.md 总体报告

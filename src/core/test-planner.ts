@@ -1,6 +1,7 @@
 import path from 'path';
 import fs from 'fs-extra';
 import { scanSpecIndex, type PlatformSpec } from './spec-reader.js';
+import { getIterationPlansRoot } from './trace-matrix.js';
 import { CoverageReport } from './schemas/index.js';
 
 /**
@@ -312,7 +313,7 @@ function buildTimeline(iteration: string): TestPlanTimeline {
  * 将测试计划保存为 Markdown 文件
  */
 export function saveTestPlan(projectRoot: string, plan: TestPlan): string {
-  const planDir = path.join(projectRoot, '.spectest', 'plans');
+  const planDir = getIterationPlansRoot(projectRoot, plan.iteration); // v0.9.5+: 测试计划落迭代层
   fs.ensureDirSync(planDir);
 
   const planPath = path.join(planDir, `test-plan-${plan.iteration}.md`);

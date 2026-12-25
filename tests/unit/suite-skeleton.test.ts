@@ -3,7 +3,7 @@ import fs from 'fs-extra';
 import os from 'os';
 import path from 'path';
 import yaml from 'js-yaml';
-import { prebuildSuites } from '../../src/core/suite-skeleton.js';
+import { prebuildSuites, migrateLegacyIterationAssets } from '../../src/core/suite-skeleton.js';
 import { applyGeneratedCases } from '../../src/core/suite-apply.js';
 import { loadUnitMatrix, loadIndex } from '../../src/core/trace-matrix.js';
 
@@ -304,5 +304,54 @@ describe('applyGeneratedCases 用例 ID 全局唯一（v0.5.2+）', () => {
     const a2 = applyGeneratedCases(root, ITERATION);
     expect(a2.errors).toHaveLength(0);
     expect(a2.applied).toHaveLength(1);
+  });
+});
+
+describe('旧全量层资产迁移（plans/bugs/reports → 迭代层，v0.9.5+）', () => {
+  const ITER = 'Iteration-010-x';
+
+  function setupLegacy(): string {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'spectest-mig-'));
+    fs.ensureDirSync(path.join(dir, '.spectest', 'iterations'));
+    // 旧全量层：plans / bugs / reports
+    fs.outputFileSync(path.join(dir, '.spectest', 'plans', `test-plan-${ITER}.md`), '# plan');
+    fs.outputJsonSync(path.join(dir, '.spectest', 'bugs', 'BUG-001.json'),
+      { id: 'BUG-001', status: 'open', iteration: ITER, severity: 'high', caseId: 'TS-x' });
+    fs.outputJsonSync(path.join(dir, '.spectest', 'bugs', 'BUG-legacy.json'),
+      { id: 'BUG-legacy', status: 'open', severity: 'low', caseId: 'TS-y' }); // 无 iteration 字段的旧记录
+    fs.outputFileSync(path.join(dir, '.spectest', 'reports', `test-report-${ITER}-1735123456789.md`), '# report');
+    fs.outputFileSync(path.join(dir, '.spectest', 'reports', `summary-${ITER}.md`), '# summary');
+    fs.outputFileSync(path.join(dir, '.spectest', 'reports', 'impact-task-9-1735123456789.md'), '# impact');
+    // 旧 reports/{期次}/ 子目录（coverage/run 三级报告）
+    fs.outputFileSync(path.join(dir, '.spectest', 'reports', ITER, 'RUN-1', 'SUMMARY.md'), '# run summary');
+    fs.outputFileSync(path.join(dir, '.spectest', 'reports', ITER, 'COV-1', 'COVERAGE.md'), '# cov');
+    return dir;
+  }
+
+  it('迁移按文件名/字段分发，impact-* 无期次维度留在全量层', () => {
+    const dir = setupLegacy();
+    const r = migrateLegacyIterationAssets(dir, ITER);
+    expect(r.movedPlans).toBe(1);
+    expect(r.movedBugs).toBe(2);
+    expect(r.movedReports).toBe(4); // 2 文件 + RUN-1 + COV-1
+
+    // plans
+    expect(fs.existsSync(path.join(dir, '.spectest', 'iterations', ITER, 'plans', `test-plan-${ITER}.md`))).toBe(true);
+    // bugs：按 iteration 字段分发 + 无字段旧记录归当前期次 + INDEX 重建
+    expect(fs.existsSync(path.join(dir, '.spectest', 'iterations', ITER, 'bugs', 'BUG-001.json'))).toBe(true);
+    expect(fs.existsSync(path.join(dir, '.spectest', 'iterations', ITER, 'bugs', 'BUG-legacy.json'))).toBe(true);
+    const idx = fs.readFileSync(path.join(dir, '.spectest', 'iterations', ITER, 'bugs', 'INDEX.md'), 'utf-8');
+    expect(idx.split('\n').filter((l) => l.startsWith('| BUG-')).length).toBe(2);
+    // reports：文件 + 子目录合并
+    expect(fs.existsSync(path.join(dir, '.spectest', 'iterations', ITER, 'reports', `test-report-${ITER}-1735123456789.md`))).toBe(true);
+    expect(fs.existsSync(path.join(dir, '.spectest', 'iterations', ITER, 'reports', `summary-${ITER}.md`))).toBe(true);
+    expect(fs.existsSync(path.join(dir, '.spectest', 'iterations', ITER, 'reports', 'RUN-1', 'SUMMARY.md'))).toBe(true);
+    expect(fs.existsSync(path.join(dir, '.spectest', 'iterations', ITER, 'reports', 'COV-1', 'COVERAGE.md'))).toBe(true);
+    // impact-* 留在全量层只读兼容
+    expect(fs.existsSync(path.join(dir, '.spectest', 'reports', 'impact-task-9-1735123456789.md'))).toBe(true);
+
+    // 幂等：二次调用零迁移
+    const r2 = migrateLegacyIterationAssets(dir, ITER);
+    expect(r2.movedPlans + r2.movedBugs + r2.movedReports).toBe(0);
   });
 });

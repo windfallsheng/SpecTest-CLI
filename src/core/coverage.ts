@@ -1,6 +1,7 @@
 import path from 'path';
 import fs from 'fs-extra';
 import { detectFramework, executeCommand } from './framework-run.js';
+import { getIterationReportsRoot } from './trace-matrix.js';
 
 /**
  * v0.7.0+（L3）：覆盖率驱动补用例 —— 未覆盖分支 → 针对性测试的闭环数据层
@@ -139,7 +140,7 @@ export interface CoverageReportPaths {
 export function writeCoverageReport(
   projectRoot: string, iteration: string, covId: string, result: CoverageResult
 ): CoverageReportPaths {
-  const dir = path.join(projectRoot, '.spectest', 'reports', iteration, covId);
+  const dir = path.join(getIterationReportsRoot(projectRoot, iteration), covId); // v0.9.5+: 覆盖率报告落迭代层
   fs.ensureDirSync(dir);
   const mdPath = path.join(dir, 'COVERAGE.md');
   const htmlPath = path.join(dir, 'COVERAGE.html');

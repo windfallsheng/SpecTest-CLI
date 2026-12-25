@@ -4,7 +4,7 @@ import yaml from 'js-yaml';
 import { Spinner, logger } from '../utils/logger.js';
 import { ensureProjectRoot, loadContext } from '../core/context.js';
 import { aggregateIterationMetrics } from '../core/metrics.js';
-import { loadAllMatrices, getUnitSuitesDir, getIterationCasesRoot, getGlobalCasesRoot } from '../core/trace-matrix.js';
+import { loadAllMatrices, getUnitSuitesDir, getIterationCasesRoot, getGlobalCasesRoot, getIterationReportsRoot } from '../core/trace-matrix.js';
 import { TestSuiteSchema } from '../core/schemas/test-suite.schema.js';
 
 export interface ReportOptions {
@@ -34,7 +34,7 @@ export async function reportCommand(options: ReportOptions): Promise<void> {
   try {
     const reportContent = generateTestReport(projectRoot, iteration);
 
-    const outputDir = options.output || path.join(projectRoot, '.spectest', 'reports');
+    const outputDir = options.output || getIterationReportsRoot(projectRoot, iteration); // v0.9.5+: 报告落迭代层
     fs.ensureDirSync(outputDir);
 
     const reportPath = path.join(outputDir, `test-report-${iteration}-${Date.now()}.md`);

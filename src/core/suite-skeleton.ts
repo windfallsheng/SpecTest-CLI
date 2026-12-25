@@ -4,7 +4,7 @@ import crypto from 'crypto';
 import yaml from 'js-yaml';
 import { scanSpecIndex, buildSuiteId, findIterationDir, type ACItem } from './spec-reader.js';
 import { resolveSuiteOwner } from './staffing.js';
-import { ensureUnitMatrix, getIterationDir, getIterationCasesRoot, getGlobalCasesRoot } from './trace-matrix.js';
+import { ensureUnitMatrix, getIterationDir, getIterationCasesRoot, getGlobalCasesRoot, getIterationPlansRoot, getIterationBugsRoot, getIterationReportsRoot, getLegacyPlansRoot, getLegacyBugsRoot, getLegacyReportsRoot } from './trace-matrix.js';
 import { TestSuiteSchema, type TestSuite } from './schemas/test-suite.schema.js';
 
 /**
@@ -209,6 +209,11 @@ export function prebuildSuites(
   if (migrated.backedUp.length > 0) {
     console.log(`🗄️  双份套件已备份旧目录（.legacy-*）：${migrated.backedUp.join('、')}`);
   }
+  // v0.9.5+: 旧全量层 plans/bugs/reports → 迭代层迁移（幂等，一次性；先于本轮骨架落盘）
+  const assetsMigrated = migrateLegacyIterationAssets(projectRoot, iteration);
+  if (assetsMigrated.movedPlans + assetsMigrated.movedBugs + assetsMigrated.movedReports > 0) {
+    console.log(`📦 全量层资产已迁入迭代层：plans ${assetsMigrated.movedPlans} / bugs ${assetsMigrated.movedBugs} / reports ${assetsMigrated.movedReports}`);
+  }
   const prepared: PreparedSuite[] = [];
   const specGaps: SkeletonResult['specGaps'] = [];
 
@@ -342,4 +347,107 @@ function buildScaffoldMarkdown(
     `3. 回写校验：\`spectest gen -i <迭代> --apply\`（zod 校验 + 矩阵登记 + 索引重建）`,
     '',
   ].join('\n');
+}
+
+
+// ============================================================
+// v0.9.5+: 旧全量层资产迁移（plans/bugs/reports → 迭代层）
+// ============================================================
+
+/**
+ * 迁移源为 v0.9.4 及以前的全量层落点（.spectest/plans|bugs|reports），
+ * 规则：
+ *  - 测试计划 test-plan-{期次}.md → iterations/{期次}/plans/（按文件名期次分发）
+ *  - 缺陷 *.json → iterations/{bug.iteration}/bugs/（按记录 iteration 字段分发；
+ *    无字段的旧记录归当前期次）
+ *  - 报告：文件名带期次的（test-report-{期次}-{ts}.md / summary-{期次}.md /
+ *    coverage-{期次}-{ts}.md）与旧 reports/{期次}/ 子目录（coverage/run 三级报告）
+ *    → iterations/{期次}/reports/ 合并；impact-*.md 等无法判定期次的留在全量层只读兼容
+ * 幂等：move 后源消失；目标已存在则跳过（不覆盖迭代层新数据）。
+ */
+export function migrateLegacyIterationAssets(
+  projectRoot: string, iteration: string
+): { movedPlans: number; movedBugs: number; movedReports: number } {
+  const result = { movedPlans: 0, movedBugs: 0, movedReports: 0 };
+
+  // 1) 测试计划（文件名携带期次）
+  const legacyPlans = getLegacyPlansRoot(projectRoot);
+  if (fs.existsSync(legacyPlans)) {
+    for (const f of fs.readdirSync(legacyPlans)) {
+      const m = f.match(/^test-plan-(.+)\.md$/);
+      if (!m) continue;
+      moveIfAbsent(
+        path.join(legacyPlans, f),
+        path.join(getIterationPlansRoot(projectRoot, m[1]), f),
+        () => { result.movedPlans += 1; }
+      );
+    }
+  }
+
+  // 2) 缺陷（记录自带 iteration 字段）
+  const legacyBugs = getLegacyBugsRoot(projectRoot);
+  if (fs.existsSync(legacyBugs)) {
+    for (const f of fs.readdirSync(legacyBugs)) {
+      if (!f.endsWith('.json')) continue;
+      let dstIter = iteration;
+      try {
+        const bug = fs.readJsonSync(path.join(legacyBugs, f));
+        if (typeof bug.iteration === 'string' && bug.iteration) dstIter = bug.iteration;
+      } catch { /* 损坏记录归当前期次 */ }
+      const dstDir = getIterationBugsRoot(projectRoot, dstIter);
+      moveIfAbsent(path.join(legacyBugs, f), path.join(dstDir, f), () => {
+        result.movedBugs += 1;
+        rebuildBugIndexInDir(dstDir);
+      });
+    }
+  }
+
+  // 3) 报告（文件名携带期次 / 旧 reports/{期次}/ 子目录）
+  const legacyReports = getLegacyReportsRoot(projectRoot);
+  if (fs.existsSync(legacyReports)) {
+    for (const f of fs.readdirSync(legacyReports)) {
+      const srcPath = path.join(legacyReports, f);
+      let stat;
+      try { stat = fs.statSync(srcPath); } catch { continue; }
+      if (stat.isDirectory()) {
+        // 旧 reports/{期次}/（coverage COV-xxx / run RUN-xxx）→ 对应迭代层合并
+        const dstRoot = getIterationReportsRoot(projectRoot, f);
+        for (const sub of fs.readdirSync(srcPath)) {
+          moveIfAbsent(path.join(srcPath, sub), path.join(dstRoot, sub), () => { result.movedReports += 1; });
+        }
+        try { if (fs.readdirSync(srcPath).length === 0) fs.rmdirSync(srcPath); } catch { /* 非空保留 */ }
+      } else {
+        const m = f.match(/^(?:test-report|coverage)-(.+)-(\d{13})\.md$/) || f.match(/^summary-(.+)\.md$/);
+        if (!m) continue; // impact-*.md 等无法判定期次 → 留在全量层只读兼容
+        moveIfAbsent(srcPath, path.join(getIterationReportsRoot(projectRoot, m[1]), f), () => { result.movedReports += 1; });
+      }
+    }
+  }
+
+  return result;
+}
+
+/** move 幂等：源存在 + 目标不存在才搬；失败不阻断主流程 */
+function moveIfAbsent(src: string, dst: string, onMove: () => void): void {
+  if (!fs.existsSync(src) || fs.existsSync(dst)) return;
+  try {
+    fs.ensureDirSync(path.dirname(dst));
+    fs.moveSync(src, dst);
+    onMove();
+  } catch { /* 迁移失败不阻断 */ }
+}
+
+/** 缺陷目录 INDEX.md 重建（与 bug.ts rebuildBugIndex 同格式，迁移后索引不陈旧） */
+function rebuildBugIndexInDir(bugsDir: string): void {
+  const bugs: { id: string; severity: string; title: string; caseId: string; status: string }[] = [];
+  for (const f of fs.readdirSync(bugsDir)) {
+    if (!f.endsWith('.json')) continue;
+    try { bugs.push(fs.readJsonSync(path.join(bugsDir, f))); } catch { /* 忽略损坏记录 */ }
+  }
+  bugs.sort((a, b) => (a.id ?? '').localeCompare(b.id ?? ''));
+  let md = '# 缺陷索引\n\n| ID | 严重程度 | 标题 | 关联用例 | 状态 |\n|----|----------|------|----------|------|\n';
+  for (const b of bugs) {
+    md += `| ${b.id} | ${b.severity} | ${(b.title ?? '').replace(/\|/g, '\\|')} | ${b.caseId ?? '-'} | ${b.status} |\n`;
+  }
+  fs.writeFileSync(path.join(bugsDir, 'INDEX.md'), md, 'utf-8');
 }

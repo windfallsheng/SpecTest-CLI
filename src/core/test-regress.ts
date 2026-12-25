@@ -2,7 +2,7 @@ import path from 'path';
 import fs from 'fs-extra';
 import yaml from 'js-yaml';
 import { queryImpact, queryAffectedByTask, type AffectedCase } from './predicates.js';
-import { loadAllMatrices, getIterationDir, getUnitSuitesDir } from './trace-matrix.js';
+import { loadAllMatrices, getIterationDir, getUnitSuitesDir, getIterationReportsRoot } from './trace-matrix.js';
 
 /**
  * 变更影响分析选项
@@ -182,8 +182,8 @@ export function runRegress(options: RegressOptions): RegressResult {
 /**
  * 保存影响分析报告
  */
-export function saveImpactReport(projectRoot: string, result: ImpactResult): string {
-  const reportsDir = path.join(projectRoot, '.spectest', 'reports');
+export function saveImpactReport(projectRoot: string, iteration: string, result: ImpactResult): string {
+  const reportsDir = getIterationReportsRoot(projectRoot, iteration); // v0.9.5+: 影响分析落迭代层
   fs.ensureDirSync(reportsDir);
 
   const reportPath = path.join(reportsDir, `impact-${result.changedTaskId}-${Date.now()}.md`);

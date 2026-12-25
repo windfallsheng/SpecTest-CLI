@@ -3,6 +3,7 @@ import fs from 'fs-extra';
 import { Spinner, logger } from '../utils/logger.js';
 import { ensureProjectRoot, loadContext } from '../core/context.js';
 import { aggregateIterationMetrics, type IterationMetrics } from '../core/metrics.js';
+import { getIterationReportsRoot } from '../core/trace-matrix.js';
 
 export interface SummaryOptions {
   iteration?: string;
@@ -75,7 +76,7 @@ function displaySummary(metrics: IterationMetrics): void {
 }
 
 function saveSummaryReport(projectRoot: string, metrics: IterationMetrics): string {
-  const reportsDir = path.join(projectRoot, '.spectest', 'reports');
+  const reportsDir = getIterationReportsRoot(projectRoot, metrics.iteration); // v0.9.5+: 总结落迭代层
   fs.ensureDirSync(reportsDir);
 
   const reportPath = path.join(reportsDir, `summary-${metrics.iteration}.md`);
